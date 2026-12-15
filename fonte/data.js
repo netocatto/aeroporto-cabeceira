@@ -19,7 +19,8 @@ tec:{n:'Técnicos de manutenção',pay:1500,hire:2500,tr:0,d:'Recuperam o piso d
 // construções
 const B={pista:{n:'Pista',c:42000,u:'por quadra',cat:1,d:'Arraste em linha reta. Regional pede 10 quadras, jato médio 16, jato grande 24. Arraste a partir da ponta de uma pista para estender.'},
 taxi:{n:'Taxiway',c:6000,u:'por quadra',cat:1,d:'Arraste para ligar os portões às pistas. Saídas perto das cabeceiras liberam a pista mais rápido.'},
-via:{n:'Rua',c:3000,u:'por quadra',cat:1,d:'Arraste a partir da rodovia. Terminais, estacionamento e hotel precisam encostar em uma rua.'},
+via:{n:'Rua',c:3000,u:'por quadra',cat:1,d:'Arraste a partir da rodovia. Por ela passam táxis e carros que deixam passageiros na porta: quanto mais rua encostada no terminal, melhor. Estacionamento e hotel também precisam dela.'},
+calc:{n:'Calçada',c:1000,u:'por quadra',cat:1,d:'Caminho a pé entre o estacionamento e o terminal. Permite estacionamentos distantes: andar na calçada é duas vezes mais rápido do que pela rua. Para atravessar uma rua, continue a calçada do outro lado.'},
 term:{n:'Terminal',c:14000,u:'por quadra',cat:1,d:'Escolha o formato e arraste a área. Encoste em um terminal existente para ampliá-lo.'},
 gP:{n:'Portão P',c:70000,s:2,cls:'P',cat:1,d:'2 x 2 quadras. Recebe só aeronave regional (porte P). Encoste no terminal e em uma taxiway.'},
 gM:{n:'Portão M',c:190000,s:3,cls:'M',cat:2,d:'3 x 3 quadras. Recebe portes P e M. Encoste no terminal e em uma taxiway.'},

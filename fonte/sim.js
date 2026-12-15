@@ -27,26 +27,41 @@ function novo(mode,name){
  for(let x=39;x<=49;x++)S.taxi.push(ix(x+DX,10));S.taxi.push(ix(42+DX,9),ix(44+DX,9));for(let y=11;y<15;y++){S.taxi.push(ix(39+DX,y));S.taxi.push(ix(49+DX,y))}
  for(let x=38;x<=49;x++)S.via.push(ix(x+DX,3));S.via.push(ix(44+DX,2));
  for(const[ai,ci,n]of[[0,0,3],[2,2,3]])S.con.push(mkCon(AIR[ai],CIT.P[ci],'P','pax',n,1,14,60,false));
- fixS(S);rebuild();S.wx=[];S.wx2=[];genDay();for(let i=0;i<3;i++)S.of.push(genOffer());adNovas(2);
+ fixS(S);for(let y=4;y<7;y++)S.calc.push(ix(41+DX,y));rebuild();S.wx=[];S.wx2=[];genDay();for(let i=0;i<3;i++)S.of.push(genOffer());adNovas(2);
 }
 // o mapa cresceu de 96 x 72 para 168 x 120: partidas antigas são deslocadas para o meio do terreno novo
 const DX=36;
 function migra(s){if(s.mw===W)return;const w=96,k=8,t=i=>{const x=i%w,y=(i/w)|0;return y*W+x+DX};s.mw=W;s.land=s.land.map(p=>((p/k)|0)*PW+p%k+DX/PL);s.taxi=s.taxi.map(t);s.via=s.via.map(t);for(const o of s.objs)o.x+=DX;
  const mv=l=>{for(const p of l||[])if(Array.isArray(p))p[0]+=DX};for(const f of s.fl||[]){f.x+=DX;const ls=new Set([f.path,f.rt&&f.rt.pts]);if(f.path&&f.rt&&f.rt.pts&&f.path!==f.rt.pts&&JSON.stringify(f.path)===JSON.stringify(f.rt.pts))f.path=f.rt.pts;for(const l of new Set([f.path,f.rt&&f.rt.pts]))mv(l);if(f.rt&&f.rt.i!=null)f.rt.i=t(f.rt.i)}
  for(const h of s.hl||[]){h.x+=DX;if(h.sx!=null)h.sx+=DX}}
-function fixS(s){migra(s);if(s.veh&&s.veh.tax==null)s.veh.tax=0;const d={caos:0,txw:0,txf:45,txm:'frota',evd:-9,evf:'normal',vw:0,lim:100,hl:[],hpol:'livre',hfee:4500,shp:100,rx:Math.max(1,Math.ceil(s.staff.seg/2)),ct:0,acd:0,mods:[],ads:{at:[],of:[],auto:false},evs:[],evh:[]};for(const k in d)if(s[k]==null)s[k]=d[k];
+function fixS(s){migra(s);if(s.veh&&s.veh.tax==null)s.veh.tax=0;const d={calc:[],caos:0,txw:0,txf:45,txm:'frota',evd:-9,evf:'normal',vw:0,lim:100,hl:[],hpol:'livre',hfee:4500,shp:100,rx:Math.max(1,Math.ceil(s.staff.seg/2)),ct:0,acd:0,mods:[],ads:{at:[],of:[],auto:false},evs:[],evh:[]};for(const k in d)if(s[k]==null)s[k]=d[k];
  if(!s.veh){const n=k=>s.objs.filter(o=>o.k===k).length;s.veh={tax:0,bag:Math.max(2,n('gP')+n('gM')*2+n('gG')*3),reb:Math.max(1,Math.ceil((n('gM')+n('gG'))*.6))}}}
 function nst(){return{wl:0,wc:0,txd:0,txn:0,fl:0,ok:0,late:0,can:0,pax:0,park:0,cau:{},mov:0}}
 function mkCon(a,city,cls,kind,n,mult,dur,otp,spread){return{id:S.nid++,a:a.n,city,cls,kind,n,mult,left:dur,dur,otp,spread,times:mkT(n,spread),ok:0,tot:0,bad:0}}
 const DEP=f=>f.sc+TR(f)+45,TOL=80;
 function mkT(n,sp){const t=[];for(let i=0;i<n;i++)t.push(sp?Math.round(330+(i+R())*(1230-330)/n):Math.round(cl(pick([420,460,500,720,1060,1110,1160])+rnd(-85,85),330,1230)));return t.sort((a,b)=>a-b)}
 const airl=n=>AIR.find(a=>a.n===n);
+// ---------- a pé: distância de cada quadra até o terminal mais próximo, por calçada (1) ou pela rua (2,2)
+let RP,WD,WP,rv=0;const PASSO={calc:1,est:1,via:2.2,rod:3.5};
+function aPe(){WD=new Float32Array(W*H).fill(1e9);WP=new Int32Array(W*H).fill(-1);const q=[],pisa=(j,d,p)=>{const c=PASSO[K[j]];if(c&&d+c<WD[j]-1e-4){WD[j]=d+c;WP[j]=p;q.push(j)}};let meio=0;const visto=new Set();
+ for(const o of S.objs)if(o.k==='term'&&!o.err)for(const[x,y]of ring(o)){const i=ix(x,y);pisa(i,0,-1);if(K[i]==='via'&&ROAD[i]&&!visto.has(i)){visto.add(i);meio++}}
+ for(let n=0;n<q.length;n++){const i=q[n],x=i%W,y=(i/W)|0;for(const[a,b]of N4)if(inb(x+a,y+b))pisa(ix(x+a,y+b),WD[i],i)}
+ const L=[];for(const o of S.objs)if((o.k==='est'||o.k==='gar')&&!o.err){let d=1e9;o.pe=-1;for(const[x,y]of ring(o)){const i=ix(x,y);if(K[i]==='term'&&!obj(O[i]).err){d=0;o.pe=-1;break}if(WD[i]<d&&K[i]!=='est'){d=WD[i];o.pe=i}}
+  if(o.k==='est')for(const[x,y]of tls(o))if(WD[ix(x,y)]<d){d=WD[ix(x,y)];o.pe=ix(x,y)}o.min=d>=1e8?null:d/6;L.push({id:o.id,cap:o.k==='gar'?capO(o):o.w*o.h*6,f:aceita(o.min)})}
+ L.sort((a,b)=>b.f-a.f);let s=0;for(const l of L){l.s=s;s+=l.cap;obj(l.id).pks=l.s}net.pkl=L;net.pke=L.reduce((a,l)=>a+l.cap*l.f,0);net.meio=meio}
+// quantos motoristas aceitam parar a tantos minutos do terminal
+const aceita=m=>m==null?.3:cl(1-(m-4)*.06,.3,1);
+// distribui a procura: enche primeiro os mais próximos
+function pkAl(dm,oc,giro=1){let n=0;for(const l of net.pkl||[]){const livre=Math.max(0,l.cap*giro-Math.max(0,oc-l.s));n+=Math.min(livre,Math.max(0,dm*l.f-n))}return n}
+const ocup=o=>{const c=o.k==='gar'?capO(o):o.w*o.h*6;return cl(((S.pkn||0)-(o.pks||0))/c,0,1)};
+const meioN=()=>Math.max(1,Math.ceil(dpax()/350)),ruaS=()=>cl((net.meio||0)/meioN()*100,0,100);
+const peTx=m=>m==null?'sem caminho a pé':m<1?'ao lado do terminal':`${Math.round(m)} min a pé`;
 // ---------- rede do aeroporto
 function rebuild(){ver++;paths={};K=new Array(W*H).fill(null);O=new Int32Array(W*H);
- for(const i of S.taxi)K[i]='taxi';for(const i of S.via)K[i]='via';for(let x=0;x<W;x++)K[x]=K[W+x]='rod';
+ for(const i of S.taxi)K[i]='taxi';for(const i of S.via)K[i]='via';for(const i of S.calc)K[i]='calc';for(let x=0;x<W;x++)K[x]=K[W+x]='rod';
  for(const o of S.objs)for(const[x,y]of tls(o)){K[ix(x,y)]=o.k;O[ix(x,y)]=o.id}
- ROAD=new Uint8Array(W*H);const q=[];for(let x=0;x<W;x++){ROAD[W+x]=ROAD[x]=1;q.push(W+x)}
- while(q.length){const i=q.pop(),x=i%W,y=(i/W)|0;for(const[a,b]of N4)if(inb(x+a,y+b)){const j=ix(x+a,y+b);if(!ROAD[j]&&K[j]==='via'){ROAD[j]=1;q.push(j)}}}
+ ROAD=new Uint8Array(W*H);RP=new Int32Array(W*H).fill(-1);rv++;const q=[];for(let x=0;x<W;x++){ROAD[W+x]=ROAD[x]=1;q.push(W+x)}
+ for(let n=0;n<q.length;n++){const i=q[n],x=i%W,y=(i/W)|0;for(const[a,b]of N4)if(inb(x+a,y+b)){const j=ix(x+a,y+b);if(!ROAD[j]&&K[j]==='via'){ROAD[j]=1;RP[j]=i;q.push(j)}}}
  comps=[];const seen={};
  for(const o of S.objs)if(o.k==='term'&&!seen[o.id]){const c={ids:[],tiles:0,road:false,shops:[]};const st=[o];seen[o.id]=1;
   while(st.length){const t=st.pop();c.ids.push(t.id);c.tiles+=area(t);c.shops.push(...(t.shops||[]));for(const[x,y]of ring(t)){const j=ix(x,y);if(ROAD[j])c.road=true;if(K[j]==='term'&&!seen[O[j]]){seen[O[j]]=1;st.push(obj(O[j]))}}}comps.push(c)}
@@ -61,6 +76,7 @@ function rebuild(){ver++;paths={};K=new Array(W*H).fill(null);O=new Int32Array(W
  {const E=S.objs.filter(o=>o.k==='est'||o.k==='gar'),q=E.filter(o=>!o.err);while(q.length){const o=q.pop();for(const[x,y]of ring(o)){const i=ix(x,y);if(K[i]==='est'||K[i]==='gar'){const v=E.find(e=>e.id===O[i]);if(v&&v.err){v.err='';q.push(v)}}}}}
  net={term:comps.filter(c=>c.road).reduce((s,c)=>s+c.tiles,0),shops:comps.filter(c=>c.road).flatMap(c=>c.shops),tow:cnt('torre'),fire:cnt('fogo'),comb:cnt('comb'),tq:S.objs.reduce((s,o)=>s+(o.k==='comb'?capO(o):0),0),taxi:S.objs.filter(o=>o.k==='txp'&&!o.err).length,park:S.objs.filter(o=>(o.k==='est'||o.k==='gar')&&!o.err).reduce((s,o)=>s+(o.k==='gar'?capO(o):o.w*o.h*6),0),
   hotel:S.objs.filter(o=>o.k==='hotel'&&!o.err).length,hang:S.objs.filter(o=>o.k==='hang'&&!o.err).length,carga:S.objs.filter(o=>o.k==='carga'&&!o.err).length,exec:S.objs.filter(o=>o.k==='exec'&&!o.err).length,heli:S.objs.filter(o=>o.k==='heli'&&!o.err).length,mro:S.objs.filter(o=>o.k==='mro'&&!o.err).length,run:Math.max(0,...S.objs.filter(o=>o.k==='pista').map(o=>o.len))};
+ aPe();
  {const p=S.objs.filter(o=>o.k==='pista'),n=p.length||1;net.cx=p.length?p.reduce((s,o)=>s+o.x+o.w/2,0)/n:W/2;net.cy=p.length?p.reduce((s,o)=>s+o.y+o.h/2,0)/n+6:22}
  if(net.comb)S.fuel=Math.min(S.fuel,net.tq);ui.dirty=true}
 const cnt=k=>S.objs.reduce((n,o)=>n+(o.k===k),0);
@@ -181,11 +197,11 @@ function follow(f,dt,free){let mv=1*dt;while(mv>0&&f.pi<f.path.length){const p=f
  f.stk=Math.max(0,(f.stk||0)-dt*.5);return f.pi>=f.path.length}
 function depart(f){const cs=C[f.cls],c=S.con.find(c=>c.id===f.c),lt0=S.T>DEP(f)+TOL,tmp=lt0&&porClima(f),late=lt0&&!tmp,px=f.pin+f.pout;S.stat.fl++;S.stat[tmp?'wl':late?'late':'ok']++;S.stat.pax+=px;
  if(c&&!tmp){c.tot++;if(!late)c.ok++;S.rel[c.a]=cl((S.rel[c.a]??50)+(late?-1:.8),0,100)}
- if(px){add('emb',f.pout*S.fee);for(const k in SHOP){const v=px*shopOf(k);if(v){add('com',v);const q=S.stat.sh=S.stat.sh||{};q[k]=(q[k]||0)+v}}const spl=Math.max(0,net.park-(S.pkn||0)),dm=px*pkq(S.park)*mod('park'),n=Math.min(spl,dm);S.pkn=(S.pkn||0)+n;S.stat.park+=n;S.stat.pkd=(S.stat.pkd||0)+dm;const ph=pkh();ph.d+=dm;ph.n+=n;add('park',n*S.park*2.2)}
+ if(px){add('emb',f.pout*S.fee);for(const k in SHOP){const v=px*shopOf(k);if(v){add('com',v);const q=S.stat.sh=S.stat.sh||{};q[k]=(q[k]||0)+v}}const dm=px*pkq(S.park)*mod('park'),n=pkAl(dm,S.pkn||0);S.pkn=(S.pkn||0)+n;S.stat.park+=n;S.stat.pkd=(S.stat.pkd||0)+dm;const ph=pkh();ph.d+=dm;ph.n+=n;add('park',n*S.park*2.2)}
  if(px&&net.taxi){const d=px*txq(S.txm==='coop'?45:S.txf);S.stat.txd+=d;if(S.txm==='coop'){S.stat.txn+=d;add('taxi',d*COOP)}else S.txw+=d}}
 const rxCap=()=>{const g=act('seg'),a=Math.min(g,S.ct*2);return a*RXE.ct.v+Math.min(g-a,S.rx*2)*RXE.rx.v};
 const ctlLim=()=>Math.max(1,Math.round(atcCap()*S.lim/100*(1-.45*(S.caos||0)/100)))*(atcCap()>0);
-function acSat(){const vaga=cl(net.park/Math.max(1,dpax()*.13)*80+20,0,100),preco=cl(100-Math.max(0,S.park-25)*2.2,0,100);return{vaga,preco,t:cl(vaga*.65+preco*.35+txCob()*15-(net.taxi&&S.txm!=='coop'?Math.max(0,S.txf-60)*.3:0),0,100)}}
+function acSat(){const vaga=cl((net.pke??net.park)/Math.max(1,dpax()*.13)*80+20,0,100),preco=cl(100-Math.max(0,S.park-25)*2.2,0,100);return{vaga,preco,t:cl(vaga*.65+preco*.35+txCob()*15-(net.taxi&&S.txm!=='coop'?Math.max(0,S.txf-60)*.3:0)-(100-ruaS())*.15,0,100)}}
 // ---------- táxi do aeroporto: frota própria (fila e corridas) ou cooperativa (comissão)
 const txq=p=>.16*cl(1.6-p/75,.1,1.3),COOP=11;
 function taxis(dt){if(!net.taxi||S.txm==='coop'){S.txw=0;return}const k=Math.min(S.txw,S.veh.tax*dt/40);if(k>0){S.txw-=k;S.stat.txn+=k;add('taxi',k*S.txf)}S.txw-=S.txw*dt/100}
@@ -237,7 +253,7 @@ function sign(o){const c=mkCon(airl(o.a),o.city,o.cls,o.kind,o.n,o.mult,o.dur,o.
 // ---------- fechamento
 function close(){const s=S.stat,t=S.today;
  const wages=Object.keys(STF).reduce((a,k)=>a+S.staff[k]*STF[k].pay,0)*S.wage/100;add('sal',-wages);
- let man=S.taxi.length*35+S.via.length*15;for(const o of S.objs)man+=o.k==='pista'?o.len*230:o.k==='term'?area(o)*85:o.k==='est'?o.w*o.h*25:worth(o)*.006;man+=net.shops.reduce((a,k)=>a+SHOP[k].up,0);man*=1.6;man+=(S.veh.bag*VEH.bag.up+S.veh.reb*VEH.reb.up+(S.txm==='coop'?0:S.veh.tax*VEH.tax.up)+S.rx*RXE.rx.up+S.ct*RXE.ct.up)*MK;add('man',-man);
+ let man=S.taxi.length*35+S.via.length*15+S.calc.length*5;for(const o of S.objs)man+=o.k==='pista'?o.len*230:o.k==='term'?area(o)*85:o.k==='est'?o.w*o.h*25:worth(o)*.006;man+=net.shops.reduce((a,k)=>a+SHOP[k].up,0);man*=1.6;man+=(S.veh.bag*VEH.bag.up+S.veh.reb*VEH.reb.up+(S.txm==='coop'?0:S.veh.tax*VEH.tax.up)+S.rx*RXE.rx.up+S.ct*RXE.ct.up)*MK;add('man',-man);
  if(net.hotel)add('hotel',Math.min(net.hotel*70,s.pax*.03)*260);
  if(net.hang)add('hang',Math.min(net.hang*8,s.fl*.35)*5200);
  for(const l of S.loans){add('juros',-l.p);l.n--}S.loans=S.loans.filter(l=>l.n>0);
@@ -354,15 +370,15 @@ function build(p){const u={lb:p.ext?'Ampliação de pista':B[p.t].n+(p.tiles.len
  else for(const[x,y]of p.tiles){const i=ix(x,y);if(!K[i]){S[p.t].push(i);K[i]=p.t;u.tiles.push(i)}}u.t=p.t;
  undoS.push(u);if(undoS.length>30)undoS.shift();rebuild();snd('obra');return u}
 const busy=id=>S.hl.some(h=>h.pad===id)||S.fl.some(f=>f.g===id||(f.run===id&&['ap','ro','de','fi','to'].includes(f.st)));
-function undo(){const u=undoS.pop();if(!u)return say('Nada para desfazer.');if(u.dem){const d=u.dem;if(d.add.some(busy)){undoS.push(u);return say('Há um avião usando essa pista. Tente em instantes.','b')}S.objs=S.objs.filter(o=>!d.add.includes(o.id));for(const o of d.rem){o.bt=0;if(o.k==='pista')o.lock=0;S.objs.push(o)}for(const i of d.tx)S.taxi.push(i);for(const i of d.vi)S.via.push(i);add('obra',u.cost);rebuild();return say('Demolição desfeita.','g')}if(u.ids.some(busy)||(u.run&&busy(u.run))||(u.mv&&busy(u.mv))){undoS.push(u);return say('Há um avião usando essa obra. Tente em instantes.','b')}
+function undo(){const u=undoS.pop();if(!u)return say('Nada para desfazer.');if(u.dem){const d=u.dem;if(d.add.some(busy)){undoS.push(u);return say('Há um avião usando essa pista. Tente em instantes.','b')}S.objs=S.objs.filter(o=>!d.add.includes(o.id));for(const o of d.rem){o.bt=0;if(o.k==='pista')o.lock=0;S.objs.push(o)}for(const i of d.tx)S.taxi.push(i);for(const i of d.vi)S.via.push(i);for(const i of d.ca||[])S.calc.push(i);add('obra',u.cost);rebuild();return say('Demolição desfeita.','g')}if(u.ids.some(busy)||(u.run&&busy(u.run))||(u.mv&&busy(u.mv))){undoS.push(u);return say('Há um avião usando essa obra. Tente em instantes.','b')}
  if(u.up){const o=obj(u.up);if(o)o.lv=lv(o)-1}if(u.mv){const o=obj(u.mv);if(o)Object.assign(o,u.from)}
  if(u.run){const r=obj(u.run);if(r)[r.x,r.y,r.w,r.h,r.len]=u.prev}S.objs=S.objs.filter(o=>!u.ids.includes(o.id));if(u.tiles.length){const s=new Set(u.tiles);S[u.t]=S[u.t].filter(i=>!s.has(i))}add('obra',u.cost);rebuild();say(`Obra desfeita. ${money(u.cost)} devolvidos.`)}
 const worth=o=>o.k==='pista'?B.pista.c*o.len:B[o.k].s?B[o.k].c+(UP[o.k]?UP[o.k].c.slice(0,lv(o)+1).reduce((a,b)=>a+b,0):0):B[o.k].c*area(o);
 function ampP(o){const u=UP[o.k],n=lv(o)+1;return !u||n>=u.v.length?null:{n,cost:u.c[n],v:u.v[n]}}
 function amplia(o){const p=ampP(o);if(!p)return;if(S.cash<p.cost)return say('Caixa insuficiente.','b');o.lv=p.n;add('obra',-p.cost);undoS.push({lb:UP[o.k].n,cost:p.cost,ids:[],tiles:[],up:o.id});rebuild();snd('obra');say(`Pronto: agora são ${int(p.v)} ${UP[o.k].u}.`,'g')}
 // demolição: um toque pega a obra inteira; arrastar marca só uma parte de pista, terminal ou estacionamento
-function demPlan(a,b,m='inteira'){const um=m==='inteira',x0=cl(Math.min(a[0],b[0]),0,W-1),x1=cl(Math.max(a[0],b[0]),0,W-1)+1,y0=cl(Math.min(a[1],b[1]),2,H-1),y1=cl(Math.max(a[1],b[1]),2,H-1)+1,p={t:'demo',tiles:[],cost:0,tx:[],vi:[],parts:[],ref:0,area:[x0,y0,x1,y1],m},ids=new Set(),n={};
- for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=ix(x,y),k=K[i];if(k==='taxi'){p.tx.push(i);p.tiles.push([x,y]);p.ref+=B.taxi.c*.4}else if(k==='via'){p.vi.push(i);p.tiles.push([x,y]);p.ref+=B.via.c*.4}else if(O[i]&&m!=='vias')ids.add(O[i])}
+function demPlan(a,b,m='inteira'){const um=m==='inteira',x0=cl(Math.min(a[0],b[0]),0,W-1),x1=cl(Math.max(a[0],b[0]),0,W-1)+1,y0=cl(Math.min(a[1],b[1]),2,H-1),y1=cl(Math.max(a[1],b[1]),2,H-1)+1,p={t:'demo',tiles:[],cost:0,tx:[],vi:[],ca:[],parts:[],ref:0,area:[x0,y0,x1,y1],m},ids=new Set(),n={};
+ for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=ix(x,y),k=K[i];if(k==='taxi'){p.tx.push(i);p.tiles.push([x,y]);p.ref+=B.taxi.c*.4}else if(k==='calc'){p.ca.push(i);p.tiles.push([x,y]);p.ref+=B.calc.c*.4}else if(k==='via'){p.vi.push(i);p.tiles.push([x,y]);p.ref+=B.via.c*.4}else if(O[i]&&m!=='vias')ids.add(O[i])}
  for(const id of ids){const o=obj(id);let pc=[],q=1,un='';
   if(!um&&o.k==='pista'){const s=o.d?o.y:o.x;let c0=Math.max(0,(o.d?y0:x0)-s),c1=Math.min(o.len,(o.d?y1:x1)-s);if(c0<3)c0=0;if(o.len-c1<3)c1=o.len;for(const[u,v]of[[0,c0],[c1,o.len]])if(v>u)pc.push(o.d?{x:o.x,y:o.y+u,w:2,h:v-u,len:v-u}:{x:o.x+u,y:o.y,w:v-u,h:2,len:v-u});q=c1-c0;un=q<o.len?`${q} quadra${q>1?'s':''} de pista`:''}
   else if(!um&&shp(o)){const T=tls(o),f=T.filter(([x,y])=>!(x>=x0&&x<x1&&y>=y0&&y<y1));pc=rets(f).map(c=>({...c,sh:'R',sr:0}));const k=T.length-f.length;un=pc.length?`${k} quadra${k>1?'s':''} de terminal`:''}
@@ -370,11 +386,11 @@ function demPlan(a,b,m='inteira'){const um=m==='inteira',x0=cl(Math.min(a[0],b[0
   pc=pc.map(c=>({...o,...c,lock:0,bt:0})).sort((u,v)=>v.w*v.h-u.w*u.h);p.parts.push({o,pc});p.ref+=(worth(o)-pc.reduce((s,c)=>s+worth(c),0))*.4;
   const kp=new Set(pc.flatMap(c=>{const l=[];for(let y=c.y;y<c.y+c.h;y++)for(let x=c.x;x<c.x+c.w;x++)l.push(ix(x,y));return l}));for(const[x,y]of tls(o))if(!kp.has(ix(x,y)))p.tiles.push([x,y]);
   if(busy(o.id))p.uso=1;if(o.k==='pista'&&pc.length){const m=Math.max(...pc.map(c=>c.len)),cs=Object.values(C).filter(c=>c.run<=m).map(c=>c.n.toLowerCase());p.av=`Maior trecho restante: ${m} quadras. `+(cs.length?'Recebe '+cs.join(', ')+'.':'Curto demais para pousos.')}const nm=un||B[o.k].n.toLowerCase();n[nm]=(n[nm]||0)+1}
- const L=Object.entries(n).map(([k,v])=>v>1?`${v}x ${k}`:k);if(p.tx.length)L.push(p.tx.length>1?p.tx.length+' de taxiway':'taxiway');if(p.vi.length)L.push(p.vi.length>1?p.vi.length+' de rua':'rua');
+ const L=Object.entries(n).map(([k,v])=>v>1?`${v}x ${k}`:k);if(p.tx.length)L.push(p.tx.length>1?p.tx.length+' de taxiway':'taxiway');if(p.vi.length)L.push(p.vi.length>1?p.vi.length+' de rua':'rua');if(p.ca.length)L.push(p.ca.length>1?p.ca.length+' de calçada':'calçada');
  p.alvo=L.length>3?L.slice(0,3).join(', ')+` e mais ${L.length-3}`:L.join(', ');p.err=p.alvo?'Demolir':'Nada para demolir';p.leve=!p.parts.length;return p}
 function demDo(p){if(!p.alvo)return 0;if(p.parts.some(q=>busy(q.o.id))){say('Há um avião usando essa estrutura. Tente em instantes.','b');return 0}
- const d={rem:[],add:[],tx:p.tx,vi:p.vi};for(const{o,pc}of p.parts){d.rem.push(o);S.objs=S.objs.filter(q=>q!==o);pc.forEach((c,i)=>{if(i){c.id=S.nid++;if(c.shops)c.shops=[];if(c.ils)c.ils=false}S.objs.push(c);d.add.push(c.id)})}
- const tx=new Set(p.tx),vi=new Set(p.vi);if(tx.size)S.taxi=S.taxi.filter(i=>!tx.has(i));if(vi.size)S.via=S.via.filter(i=>!vi.has(i));
+ const d={rem:[],add:[],tx:p.tx,vi:p.vi,ca:p.ca};for(const{o,pc}of p.parts){d.rem.push(o);S.objs=S.objs.filter(q=>q!==o);pc.forEach((c,i)=>{if(i){c.id=S.nid++;if(c.shops)c.shops=[];if(c.ils)c.ils=false}S.objs.push(c);d.add.push(c.id)})}
+ const tx=new Set(p.tx),vi=new Set(p.vi);if(tx.size)S.taxi=S.taxi.filter(i=>!tx.has(i));if(vi.size)S.via=S.via.filter(i=>!vi.has(i));if(p.ca.length){const c=new Set(p.ca);S.calc=S.calc.filter(i=>!c.has(i))}
  add('obra',p.ref);undoS.push({lb:'Demolição: '+p.alvo,cost:-p.ref,ids:[],tiles:[],dem:d});if(undoS.length>30)undoS.shift();rebuild();say(`Demolido: ${p.alvo}. ${money(p.ref)} devolvidos.`,'',1);snd('obra');return 1}
 function buyLand(p){if(S.land.includes(p))return;const c=lprice(p);if(S.cash<c)return say('Caixa insuficiente para este lote.','b');add('obra',-c);S.land.push(p);rebuild();say(`Lote comprado por ${money(c)}.`,'g');snd('ok')}
 const adjLand=p=>{const x=p%PW,y=(p/PW)|0;return N4.some(([a,b])=>x+a>=0&&x+a<PW&&y+b>=0&&y+b<PH&&S.land.includes((y+b)*PW+x+a))};
