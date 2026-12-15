@@ -32,6 +32,8 @@ comb:{n:'Combustível',c:160000,s:2,cat:1,d:'Tanque de 120 mil litros, que pode 
 est:{n:'Estacion.',c:5000,u:'por quadra',cat:1,d:'Arraste um retângulo ao lado de uma rua. Cada quadra tem 6 vagas.'},
 gar:{n:'Garagem',c:320000,s:3,cat:2,d:'Edifício-garagem: 180 vagas em 3 x 3 quadras. Depois, toque nele para subir andares, até 420 vagas. Encoste em uma rua ou em um estacionamento com acesso.'},
 txp:{n:'Ponto de táxi',c:90000,s:2,cat:1,d:'Base dos táxis do aeroporto. Compre a frota e defina a tarifa em Setores, Táxi. Encoste em uma rua.'},
+oni:{n:'Ônibus',c:150000,s:3,cat:1,d:'Terminal de ônibus. Encoste em uma rua e ligue ao terminal por calçada. Defina quantos ônibus passam por hora em Setores, Ônibus e metrô.'},
+met:{n:'Metrô',c:2500000,s:3,cat:4,d:'Estação de metrô. A linha é subterrânea: não precisa de rua, só de caminho a pé até o terminal. A obra leva 5 dias. Depois de pronta, os voos saem 8% mais cheios.'},
 carga:{n:'Carga',c:380000,s:4,cat:2,d:'Terminal de carga: libera voos cargueiros nos portões encostados nele. Precisa de rua.'},
 hotel:{n:'Hotel',c:420000,s:3,cat:2,d:'Diárias de passageiros em conexão. Precisa de rua.'},
 sub:{n:'Subestação',c:180000,s:2,cat:2,d:'Com gerador: o aeroporto segue aberto em falta de energia.'},
@@ -51,7 +53,7 @@ const WX={sol:'Sol',nuvem:'Nublado',chuva:'Chuva',neblina:'Neblina',tempestade:'
 const CAU={pista:'Pista ocupada',portao:'Falta de portão livre',ctrl:'Poucos controladores',clima:'Clima',solo:'Falta de equipe de solo',comb:'Falta de combustível',seg:'Fila do raio X',fogo:'Faltam bombeiros',rota:'Portão sem ligação com pista adequada',fecha:'Aeroporto fechado',carga:'Carga congestionada',bag:'Faltam veículos de bagagem',reb:'Falta rebocador',tec:'Faltam técnicos',mro:'Manutenção lotada'};
 const TK={pax:'term',carga:'carga',exec:'exec',mro:'mro'},KM={pax:1,carga:1.35,exec:2.1,mro:4},KL={pax:'',carga:' (carga)',exec:' (executivo)',mro:' (manutenção)'},KN={pax:'passageiros',carga:'carga',exec:'executivo',mro:'manutenção de aeronave'},KT={pax:'',carga:' no terminal de carga',exec:' no terminal executivo',mro:' no terminal de manutenção'},GT={P:'portão P, M ou G',M:'portão M ou G',G:'portão G'},GR={P:'porte P',M:'portes P e M',G:'portes P, M e G'};
 const ILS=[null,{n:'CAT I',c:250000,cat:2},{n:'CAT III',c:700000,cat:4}];
-const FIN={pouso:'Tarifas de pouso',emb:'Taxas de embarque',com:'Lojas e restaurantes',park:'Estacionamento',hotel:'Hotel',taxi:'Táxis',fuel:'Combustível vendido',hang:'Hangar',heli:'Helipontos',pub:'Publicidade',outros:'Prêmios e outros',sal:'Salários',man:'Conservação',cfuel:'Combustível comprado',multa:'Multas e indenizações',juros:'Parcelas do banco',contr:'Contratações',obra:'Obras e terrenos',emp:'Empréstimos recebidos'};
+const FIN={pouso:'Tarifas de pouso',emb:'Taxas de embarque',com:'Lojas e restaurantes',park:'Estacionamento',hotel:'Hotel',taxi:'Táxis',onib:'Passagens de ônibus',metro:'Passagens de metrô',fuel:'Combustível vendido',hang:'Hangar',heli:'Helipontos',pub:'Publicidade',outros:'Prêmios e outros',sal:'Salários',man:'Conservação',cfuel:'Combustível comprado',multa:'Multas e indenizações',juros:'Parcelas do banco',contr:'Contratações',obra:'Obras e terrenos',emp:'Empréstimos recebidos'};
 
 // rampa, raio X e custo diário de conservação
 const MK=1.6,TR=f=>f.kind==='mro'?240:C[f.cls].turn,BAG={P:1,M:2,G:3},TEC={P:1,M:2,G:4};
