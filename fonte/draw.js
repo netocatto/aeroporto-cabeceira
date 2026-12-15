@@ -210,3 +210,34 @@ function preview(){if(pv.mv){const o=pv.mv,q=[[o.x,o.y],[o.x+o.w,o.y],[o.x+o.w,o
   if(pv.sh!=='O'){const f=[[0,1],[-1,0],[0,-1],[1,0]][(pv.r||0)&3],a=x+w/2+f[0]*(w/2+.25),b=y+w/2+f[1]*(w/2+.25);poly('#17181a',a+f[0]*.7,b+f[1]*.7,0,a-f[1]*.4,b+f[0]*.4,0,a+f[1]*.4,b-f[0]*.4,0)}}}
 function pvTag(){if(!pv)return;if(pv.land!=null){const p=pv.land,x=(p%PW)*PL+6,y=((p/PW)|0)*PL+6;tag(x,y,1,S.land.includes(p)?'Já é seu':adjLand(p)?`${{mata:'Mata',trigo:'Lavoura',pasto:'Pasto',sitio:'Sítio com casa'}[ltype(p)]}: ${money(lprice(p))}`:'Só lotes vizinhos ao seu','#fffdf6','#17181a');return}
  const t=pv.tiles[pv.tiles.length-1];if(!t)return;if(isG(pv.t)&&!pv.err&&pv.rect){const o={x:pv.rect[0],y:pv.rect[1],w:pv.rect[2],h:pv.rect[3]},r=ring(o).map(([x,y])=>K[ix(x,y)]);const m=!r.some(k=>k==='term'||k==='carga'||k==='exec'||k==='mro')?'Encoste em um terminal':!r.includes('taxi')?'Falta taxiway ao lado':'';tag(t[0]+.5,t[1]+.5,1.4,money(pv.cost)+(m?' · '+m:''),m?'#ffcb1f':'#fffdf6','#17181a');return}const ex=pv.len?` · ${pv.len} quadras`:pv.rect&&!B[pv.t].s?` · ${pv.rect[2]} x ${pv.rect[3]}${pv.sh&&pv.sh!=='R'?`, ${pv.tiles.length} quadras`:''}`:'';tag(t[0]+.5,t[1]+.5,1.4,pv.err||pv.lb||money(pv.cost)+ex,pv.err?'#c92a1e':'#fffdf6',pv.err?'#fff':'#17181a')}
+
+// ---------- câmera do raio X: um guichê por equipamento, com a fila real dividida entre os que têm equipe
+const RXN=6,RXF=13;let rxFase=[],rxId=[];
+function rxLin(){const L=[...Array(S.ct).fill('ct'),...Array(S.rx).fill('rx')],n=Math.floor(act('seg')/2);let v=0;const l=L.map((t,i)=>{const on=i<n||i===n&&act('seg')%2===1,q=i<n?1:on?.5:0;v+=RXE[t].v*2*q;return{t,i,on,v:RXE[t].v*2*q}});const q=Math.round(net.secq||0);let re=q;l.forEach(a=>{a.q=v?Math.min(re,Math.round(q*a.v/v)):0;re-=a.q});for(let i=0;re>0&&v;i=(i+1)%l.length)if(l[i].on){l[i].q++;re--}return l}
+function rxCam(dt){const c=$('rxc');if(!c)return;const sv=[g,ox,oy,Z],v0=VR,L=rxLin(),pg=cl(ui.rxp||0,0,Math.max(0,Math.ceil(L.length/RXN)-1)),V=L.slice(pg*RXN,pg*RXN+RXN),cw=c.width,ch=c.height,LX=2.5,w=Math.max(2,V.length)*LX+.4,y0=-1.2,y1=10.6;
+ VR=0;vbase();g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);try{
+ Z=Math.min((cw-30)/((w+y1-y0)*HX),(ch-90)/((w+y1-y0)*HY+26));ox=cw/2-((w/2)-(y0+y1)/2)*HX*Z;oy=ch/2+26-((w/2)+(y0+y1)/2)*HY*Z+10*Z;
+ g.fillStyle='#22262b';g.fillRect(0,0,cw,ch);flat('#dcdfdf',0,y0,w,y1-y0);for(let i=1;i<w;i++)line('#cdd1d1',.35,[i,y0,0,i,y1,0]);for(let j=Math.ceil(y0);j<y1;j++)line('#cdd1d1',.35,[0,j,0,w,j,0]);
+ // paredes do fundo
+ poly('#c3c9cb',0,y0,0,w,y0,0,w,y0,1.7,0,y0,1.7);poly('#b3babd',0,y0,0,0,y1,0,0,y1,1.7,0,y0,1.7);for(let i=0;i<w-.6;i+=1.25)poly('#9fd0e0',i+.15,y0,.55,i+1.1,y0,.55,i+1.1,y0,1.4,i+.15,y0,1.4);for(let j=y0+.3;j<y1-1;j+=1.6)poly('#8cc0d2',0,j,.55,0,j+1.2,.55,0,j+1.2,1.4,0,j,1.4);
+ const D=[],P=(x,y,f)=>D.push({k:x+y,f}),sp=S.sp?S.sp:0;
+ const gente2=(x,y,id,o={})=>P(x,y,()=>{const b=o.pa?0:Math.abs(Math.sin(clock*7+id))*.03,co=o.g?'#123a6b':ROUPA[(hash(id,3)*7)|0],a=X(x,y),q=Y(x,y,0),u=HX*Z;g.fillStyle='rgba(20,24,28,.18)';g.beginPath();g.ellipse(a,q,.26*u,.13*u,0,0,7);g.fill();g.fillStyle='#2b2e33';g.fillRect(a-.13*u,q-.3*u-b*u,.11*u,.3*u);g.fillRect(a+.02*u,q-.3*u-b*u,.11*u,.3*u);g.fillStyle=co;g.beginPath();g.roundRect(a-.19*u,q-.72*u-b*u,.38*u,.46*u,.1*u);g.fill();g.fillStyle=['#e8b98f','#b98560','#8a5a3c','#f0cba6'][(hash(id,9)*4)|0];g.beginPath();g.arc(a,q-.87*u-b*u,.145*u,0,7);g.fill();g.fillStyle=o.g?'#0b2342':['#3a2a1c','#17181a','#8a5a2c','#5d5a50'][(hash(id,5)*4)|0];g.beginPath();g.arc(a,q-.9*u-b*u,.15*u,Math.PI,0);g.fill();if(!o.g&&hash(id,7)>.45){g.fillStyle=['#c92a1e','#2d3a45','#0a5f9e'][(hash(id,8)*3)|0];g.beginPath();g.roundRect(a+.2*u,q-.36*u,.2*u,.32*u,.04*u);g.fill();g.strokeStyle='#54585f';g.lineWidth=.03*u;g.strokeRect(a+.25*u,q-.5*u,.1*u,.15*u)}});
+ V.forEach((l,i)=>{const x=i*LX+.5,ct=l.t==='ct',id0=l.i;if(rxFase[id0]==null){rxFase[id0]=hash(id0,1);rxId[id0]=id0*97}
+  if(l.q>0&&sp){rxFase[id0]+=dt*Math.min(l.v*1.5*sp,2.4);while(rxFase[id0]>=1){rxFase[id0]--;rxId[id0]++}}const f=rxFase[id0],id=rxId[id0];
+  // esteira, máquina e bandejas
+  P(x+.35,.2,()=>box(x,-.5,.7,1.4,.0,.42,'#4a4f55','#2f3338','#3d4349'));P(x+.35,1.7,()=>{box(x-.12,1,.94,1.45,0,ct?1.25:1.1,l.on?(ct?'#e9f3f6':'#f3f1e8'):'#b9bdbd',l.on?(ct?'#1d7f9e':'#8f989d'):'#858b8f',l.on?(ct?'#2a9bbd':'#b9c3c8'):'#9aa0a4');poly('#17181a',x+.02,2.45,.42,x+.68,2.45,.42,x+.68,2.45,.82,x+.02,2.45,.82);poly(l.on?'#59ff9b':'#e0402f',x+.3,2.45,.92,x+.42,2.45,.92,x+.42,2.45,1,x+.3,2.45,1)});P(x+.35,3.2,()=>box(x,2.5,.7,1.4,0,.42,'#4a4f55','#2f3338','#3d4349'));
+  if(l.on&&l.q>0)for(let k=0;k<3;k++){const y=3.7-((k+f)/3)*4.1;if(y>2.5||y<.9)P(x+.35,y+.02+(y>2.5?.4:.3),()=>box(x+.12,y-.2,.46,.4,.42,.14,['#c92a1e','#0a5f9e','#e0a800','#54585f'][((id-k)%4+4)%4],'#2b2e33','#3d4349'))}
+  // pórtico detector
+  P(x+1.1,1.55,()=>box(x+1,1.5,.1,.3,0,1.15,'#e9e6db','#9da2a5','#b7bcbe'));P(x+1.85,1.85,()=>{box(x+1.75,1.5,.1,.3,0,1.15,'#e9e6db','#9da2a5','#b7bcbe');box(x+1,1.5,.85,.3,1.15,.16,'#f7f5ee',l.on?'#1d7f4f':'#8e1d14',l.on?'#24925d':'#a82016')});
+  // equipe: um no monitor, outro no pórtico
+  if(l.on){gente2(x+1.02,.75,900+id0,{g:1,pa:1});if(l.v>RXE[l.t].v)gente2(x+1.95,2.55,950+id0,{g:1,pa:1})}
+  // fitas da fila
+  for(const a of[.95,1.9])for(let j=0;j<4;j++){const y=4.1+j*1.9;P(x+a,y,()=>{line('#6d7076',1.3,[x+a,y,0,x+a,y,.6]);if(j<3)line(l.on?'#0a5f9e':'#8f989d',1.5,[x+a,y,.55,x+a,y+1.9,.55])})}
+  // passageiros: o primeiro atravessa, os outros avançam um lugar
+  const n=Math.min(l.q,RXF);if(n>0){const y=3.9-f*4.6;gente2(x+1.42,y,id);for(let k=1;k<n;k++)gente2(x+1.42+(hash(id+k,2)-.5)*.16,3.9+(k-f)*.5,id+k)}
+  const tx=l.on?`${l.q} na fila`:'Sem equipe',ac=l.q/Math.max(.1,l.v)>30;D.push({k:1e3+i,f:()=>{const a=X(x+1.42,y1-.1),b=Y(x+1.42,y1-.1,0);const f2=(t,y,cor,fu,s)=>{g.font=`600 ${s}px "Barlow Semi Condensed",sans-serif`;const q=g.measureText(t).width+20;g.fillStyle=fu;g.beginPath();g.roundRect(a-q/2,y,q,s+12,7);g.fill();g.fillStyle=cor;g.textAlign='center';g.fillText(t,a,y+s+1);g.textAlign='left'};f2(`Guichê ${l.i+1}: ${tx}`,b-12,l.on?(ac?'#fff':'#17181a'):'#fff',l.on?(ac?'#c92a1e':'#ffcb1f'):'#54585f',V.length>4?21:25);if(l.q>RXF&&V.length<3)f2(`+${l.q-RXF}`,b-12-(V.length>4?36:42),'#17181a','#fffdf6',V.length>4?19:22)}})});
+ D.sort((a,b)=>a.k-b.k);for(const d of D)d.f();
+ // moldura de câmera
+ g.fillStyle='rgba(0,0,0,.55)';g.fillRect(0,0,cw,46);g.font='600 25px "Barlow Semi Condensed",sans-serif';g.fillStyle='#fff';g.fillText(`Câmera ${pg+1}: raio X`,48,32);g.textAlign='right';g.fillText(`Dia ${day()+1}, ${hm(S.T)}`,cw-18,32);g.textAlign='left';if(!sp||clock%1.2<.75){g.fillStyle=sp?'#ff4a3a':'#9aa0a4';g.beginPath();g.arc(27,23,9,0,7);g.fill()}
+ if(!L.length){g.fillStyle='#17181a';g.font='600 30px "Barlow Semi Condensed",sans-serif';g.textAlign='center';g.fillText('Nenhum equipamento instalado',cw/2,ch/2);g.textAlign='left'}
+ }finally{[g,ox,oy,Z]=sv;VR=v0;vbase()}}
