@@ -1,25 +1,42 @@
 let S=null,K,O,ver=0,paths={},comps=[],ROAD,net={},ui={win:null,tab:{},sel:null,tool:null},demoMode=true;
-const ix=(x,y)=>y*W+x,inb=(x,y)=>x>=0&&y>=0&&x<W&&y<H,own=(x,y)=>S.land.includes(((y/PL)|0)*8+((x/PL)|0));
+const ix=(x,y)=>y*W+x,inb=(x,y)=>x>=0&&y>=0&&x<W&&y<H,own=(x,y)=>S.land.includes(((y/PL)|0)*PW+((x/PL)|0));
 const obj=id=>S.objs.find(o=>o.id===id),isG=k=>k==='gP'||k==='gM'||k==='gG',fp=o=>[o.x,o.y,o.w,o.h];
 const N4=[[1,0],[-1,0],[0,1],[0,-1]];
+// ---------- formatos de terminal: a obra ocupa só as quadras da máscara
+const corte=n=>Math.max(1,Math.floor(n/3.3));
+function mask(o,i,j){const s=o.sh;if(!s||s==='R')return true;let w=o.w,h=o.h;if(s==='O'){const c=corte(w)-1,a=w-1-i,b=h-1-j;return i+j>=c&&a+j>=c&&i+b>=c&&a+b>=c}
+ const q=o.sr||0;if(q===1)[i,j,w,h]=[j,w-1-i,h,w];else if(q===2)[i,j]=[w-1-i,h-1-j];else if(q===3)[i,j,w,h]=[h-1-j,i,h,w];
+ const e=Math.max(2,Math.round(Math.min(w,h)/3)),mx=(w-e)>>1,my=(h-e)>>1,cx=i>=mx&&i<mx+e,cy=j>=my&&j<my+e;
+ return s==='L'?i<e||j>=h-e:s==='T'?j<e||cx:s==='U'?i<e||i>=w-e||j<e:s==='H'?i<e||i>=w-e||cy:cx||cy}
+const shp=o=>!!o.sh&&o.sh!=='R';
+function tls(o){const l=[];for(let j=0;j<o.h;j++)for(let i=0;i<o.w;i++)if(mask(o,i,j))l.push([o.x+i,o.y+j]);return l}
+const area=o=>shp(o)?tls(o).length:o.w*o.h;
+// junta quadras soltas em retângulos
+function rets(l){const s=new Set(l.map(([x,y])=>ix(x,y))),out=[];for(const[x,y]of l){if(!s.has(ix(x,y)))continue;let w=1,h=1;while(s.has(ix(x+w,y)))w++;for(;;){let ok=y+h<H;for(let i=0;i<w&&ok;i++)ok=s.has(ix(x+i,y+h));if(!ok)break;h++}for(let j=0;j<h;j++)for(let i=0;i<w;i++)s.delete(ix(x+i,y+j));out.push({x,y,w,h})}return out}
+const lv=o=>o.lv||1,capO=o=>UP[o.k].v[lv(o)];
 function hash(x,y){let n=Math.sin(x*127.1+y*311.7+(S?S.seed:1))*43758.5453;return n-Math.floor(n)}
 function ltype(p){const h=hash(p*3.3,7);return h<.3?'mata':h<.62?'trigo':h<.85?'pasto':'sitio'}
-function lprice(p){const px=p%8,py=(p/8)|0,n=S.land.length-4,t=ltype(p);return Math.round((150000+n*28000+(py===0?60000:0))*({mata:.9,trigo:1,pasto:.95,sitio:1.35}[t])/1000)*1000}
+function lprice(p){const px=p%PW,py=(p/PW)|0,n=S.land.length-4,t=ltype(p);return Math.round((150000+Math.min(n,20)*28000+Math.max(0,n-20)*14000+(py===0?60000:0))*({mata:.9,trigo:1,pasto:.95,sitio:1.35}[t])/1000)*1000}
 function novo(mode,name){
- S={v:1,mode,name,seed:Math.floor(R()*1e4),T:5*60,cash:mode==='livre'?6e6:1.4e6,cat:mode==='livre'?5:1,land:[3,4,11,12],objs:[],taxi:[],via:[],nid:1,fl:[],con:[],of:[],
+ S={v:1,mode,name,seed:Math.floor(R()*1e4),T:5*60,cash:mode==='livre'?6e6:1.4e6,cat:mode==='livre'?5:1,land:[6,7,PW+6,PW+7],mw:W,objs:[],taxi:[],via:[],nid:1,fl:[],con:[],of:[],
  staff:{ctrl:2,fogo:4,seg:2,solo:4,limp:2,tec:1},trn:[],wage:100,sat:62,rep:40,otp:90,fee:45,park:25,land100:100,fuel:60,fp:1100,auto:true,
  loans:[],today:{},hist:[],stat:nst(),rel:{},wx:[],wx2:[],wind:1,closed:null,neg:0,last:null,tut:{},won:false,sp:1,ev:null,nf:100,mute:false};
- const a=(k,x,y,w,h,e)=>S.objs.push({id:S.nid++,k,x,y,w,h,...e});
+ const a=(k,x,y,w,h,e)=>S.objs.push({id:S.nid++,k,x:x+DX,y,w,h,...e});
  a('term',42,4,6,3,{shops:['cafe']});a('gP',42,7,2,2);a('gP',44,7,2,2);a('torre',57,4,2,2);a('fogo',56,8,3,3);a('est',38,4,3,3);
  a('pista',38,15,12,2,{len:12,d:0,ils:false,cond:92});
- for(let x=39;x<=49;x++)S.taxi.push(ix(x,10));S.taxi.push(ix(42,9),ix(44,9));for(let y=11;y<15;y++){S.taxi.push(ix(39,y));S.taxi.push(ix(49,y))}
- for(let x=38;x<=49;x++)S.via.push(ix(x,3));S.via.push(ix(44,2));
+ for(let x=39;x<=49;x++)S.taxi.push(ix(x+DX,10));S.taxi.push(ix(42+DX,9),ix(44+DX,9));for(let y=11;y<15;y++){S.taxi.push(ix(39+DX,y));S.taxi.push(ix(49+DX,y))}
+ for(let x=38;x<=49;x++)S.via.push(ix(x+DX,3));S.via.push(ix(44+DX,2));
  for(const[ai,ci,n]of[[0,0,3],[2,2,3]])S.con.push(mkCon(AIR[ai],CIT.P[ci],'P','pax',n,1,14,60,false));
  fixS(S);rebuild();S.wx=[];S.wx2=[];genDay();for(let i=0;i<3;i++)S.of.push(genOffer());adNovas(2);
 }
-function fixS(s){const d={lim:100,hl:[],hpol:'livre',hfee:4500,shp:100,rx:Math.max(1,Math.ceil(s.staff.seg/2)),ct:0,acd:0,mods:[],ads:{at:[],of:[],auto:false},evs:[],evh:[]};for(const k in d)if(s[k]==null)s[k]=d[k];
- if(!s.veh){const n=k=>s.objs.filter(o=>o.k===k).length;s.veh={bag:Math.max(2,n('gP')+n('gM')*2+n('gG')*3),reb:Math.max(1,Math.ceil((n('gM')+n('gG'))*.6))}}}
-function nst(){return{fl:0,ok:0,late:0,can:0,pax:0,park:0,cau:{},mov:0}}
+// o mapa cresceu de 96 x 72 para 168 x 120: partidas antigas são deslocadas para o meio do terreno novo
+const DX=36;
+function migra(s){if(s.mw===W)return;const w=96,k=8,t=i=>{const x=i%w,y=(i/w)|0;return y*W+x+DX};s.mw=W;s.land=s.land.map(p=>((p/k)|0)*PW+p%k+DX/PL);s.taxi=s.taxi.map(t);s.via=s.via.map(t);for(const o of s.objs)o.x+=DX;
+ const mv=l=>{for(const p of l||[])if(Array.isArray(p))p[0]+=DX};for(const f of s.fl||[]){f.x+=DX;const ls=new Set([f.path,f.rt&&f.rt.pts]);if(f.path&&f.rt&&f.rt.pts&&f.path!==f.rt.pts&&JSON.stringify(f.path)===JSON.stringify(f.rt.pts))f.path=f.rt.pts;for(const l of new Set([f.path,f.rt&&f.rt.pts]))mv(l);if(f.rt&&f.rt.i!=null)f.rt.i=t(f.rt.i)}
+ for(const h of s.hl||[]){h.x+=DX;if(h.sx!=null)h.sx+=DX}}
+function fixS(s){migra(s);if(s.veh&&s.veh.tax==null)s.veh.tax=0;const d={caos:0,txw:0,txf:45,txm:'frota',evd:-9,evf:'normal',vw:0,lim:100,hl:[],hpol:'livre',hfee:4500,shp:100,rx:Math.max(1,Math.ceil(s.staff.seg/2)),ct:0,acd:0,mods:[],ads:{at:[],of:[],auto:false},evs:[],evh:[]};for(const k in d)if(s[k]==null)s[k]=d[k];
+ if(!s.veh){const n=k=>s.objs.filter(o=>o.k===k).length;s.veh={tax:0,bag:Math.max(2,n('gP')+n('gM')*2+n('gG')*3),reb:Math.max(1,Math.ceil((n('gM')+n('gG'))*.6))}}}
+function nst(){return{wl:0,wc:0,txd:0,txn:0,fl:0,ok:0,late:0,can:0,pax:0,park:0,cau:{},mov:0}}
 function mkCon(a,city,cls,kind,n,mult,dur,otp,spread){return{id:S.nid++,a:a.n,city,cls,kind,n,mult,left:dur,dur,otp,spread,times:mkT(n,spread),ok:0,tot:0,bad:0}}
 const DEP=f=>f.sc+TR(f)+45,TOL=80;
 function mkT(n,sp){const t=[];for(let i=0;i<n;i++)t.push(sp?Math.round(330+(i+R())*(1230-330)/n):Math.round(cl(pick([420,460,500,720,1060,1110,1160])+rnd(-85,85),330,1230)));return t.sort((a,b)=>a-b)}
@@ -27,26 +44,27 @@ const airl=n=>AIR.find(a=>a.n===n);
 // ---------- rede do aeroporto
 function rebuild(){ver++;paths={};K=new Array(W*H).fill(null);O=new Int32Array(W*H);
  for(const i of S.taxi)K[i]='taxi';for(const i of S.via)K[i]='via';for(let x=0;x<W;x++)K[x]=K[W+x]='rod';
- for(const o of S.objs)for(let y=o.y;y<o.y+o.h;y++)for(let x=o.x;x<o.x+o.w;x++){K[ix(x,y)]=o.k;O[ix(x,y)]=o.id}
+ for(const o of S.objs)for(const[x,y]of tls(o)){K[ix(x,y)]=o.k;O[ix(x,y)]=o.id}
  ROAD=new Uint8Array(W*H);const q=[];for(let x=0;x<W;x++){ROAD[W+x]=ROAD[x]=1;q.push(W+x)}
  while(q.length){const i=q.pop(),x=i%W,y=(i/W)|0;for(const[a,b]of N4)if(inb(x+a,y+b)){const j=ix(x+a,y+b);if(!ROAD[j]&&K[j]==='via'){ROAD[j]=1;q.push(j)}}}
  comps=[];const seen={};
  for(const o of S.objs)if(o.k==='term'&&!seen[o.id]){const c={ids:[],tiles:0,road:false,shops:[]};const st=[o];seen[o.id]=1;
-  while(st.length){const t=st.pop();c.ids.push(t.id);c.tiles+=t.w*t.h;c.shops.push(...(t.shops||[]));for(const[x,y]of ring(t)){const j=ix(x,y);if(ROAD[j])c.road=true;if(K[j]==='term'&&!seen[O[j]]){seen[O[j]]=1;st.push(obj(O[j]))}}}comps.push(c)}
+  while(st.length){const t=st.pop();c.ids.push(t.id);c.tiles+=area(t);c.shops.push(...(t.shops||[]));for(const[x,y]of ring(t)){const j=ix(x,y);if(ROAD[j])c.road=true;if(K[j]==='term'&&!seen[O[j]]){seen[O[j]]=1;st.push(obj(O[j]))}}}comps.push(c)}
  for(const o of S.objs){o.err='';const r=ring(o);
   if(isG(o.k)){o.touch=null;o.nose=0;for(const[x,y]of r){const k=K[ix(x,y)];if(k==='term'||((k==='carga'||k==='exec'||k==='mro')&&o.touch!=='term')){o.touch=k;o.tid=O[ix(x,y)];o.nose=x<o.x?Math.PI:x>=o.x+o.w?0:y<o.y?-Math.PI/2:Math.PI/2}}
    const tx=r.some(([x,y])=>K[ix(x,y)]==='taxi');
    if(!o.touch)o.err='Não encosta em terminal';else if(!tx)o.err='Não encosta em taxiway';
    else if(!S.objs.some(p=>p.k==='pista'&&p.len>=C[B[o.k].cls].run&&access(o,p).length))o.err=S.objs.some(p=>p.k==='pista'&&access(o,p).length)?'Pista curta para este portão':'Sem caminho até uma pista'}
-  if(['term','est','hotel','carga','exec','mro','heli','out'].includes(o.k)){const ok=o.k==='term'?comps.find(c=>c.ids.includes(o.id)).road:r.some(([x,y])=>ROAD[ix(x,y)]||(o.k==='heli'&&['term','exec'].includes(K[ix(x,y)])));if(!ok)o.err=o.k==='heli'?'Encoste em terminal ou rua':'Sem acesso por rua'}
+  if(['term','est','gar','txp','hotel','carga','exec','mro','heli','out'].includes(o.k)){const ok=o.k==='term'?comps.find(c=>c.ids.includes(o.id)).road:r.some(([x,y])=>ROAD[ix(x,y)]||(o.k==='heli'&&['term','exec'].includes(K[ix(x,y)])));if(!ok)o.err=o.k==='heli'?'Encoste em terminal ou rua':'Sem acesso por rua'}
   if(o.k==='hang'&&!r.some(([x,y])=>K[ix(x,y)]==='taxi'))o.err='Não encosta em taxiway';
   if(o.k==='pista'&&!r.some(([x,y])=>K[ix(x,y)]==='taxi'))o.err='Pista sem taxiway';if(o.k==='pista'&&o.len<10)o.err='Pista curta: mínimo de 10 quadras'}
- {const E=S.objs.filter(o=>o.k==='est'),q=E.filter(o=>!o.err);while(q.length){const o=q.pop();for(const[x,y]of ring(o)){const i=ix(x,y);if(K[i]==='est'){const v=E.find(e=>e.id===O[i]);if(v&&v.err){v.err='';q.push(v)}}}}}
- net={term:comps.filter(c=>c.road).reduce((s,c)=>s+c.tiles,0),shops:comps.filter(c=>c.road).flatMap(c=>c.shops),tow:cnt('torre'),fire:cnt('fogo'),comb:cnt('comb'),park:S.objs.filter(o=>o.k==='est'&&!o.err).reduce((s,o)=>s+o.w*o.h,0)*6,
+ {const E=S.objs.filter(o=>o.k==='est'||o.k==='gar'),q=E.filter(o=>!o.err);while(q.length){const o=q.pop();for(const[x,y]of ring(o)){const i=ix(x,y);if(K[i]==='est'||K[i]==='gar'){const v=E.find(e=>e.id===O[i]);if(v&&v.err){v.err='';q.push(v)}}}}}
+ net={term:comps.filter(c=>c.road).reduce((s,c)=>s+c.tiles,0),shops:comps.filter(c=>c.road).flatMap(c=>c.shops),tow:cnt('torre'),fire:cnt('fogo'),comb:cnt('comb'),tq:S.objs.reduce((s,o)=>s+(o.k==='comb'?capO(o):0),0),taxi:S.objs.filter(o=>o.k==='txp'&&!o.err).length,park:S.objs.filter(o=>(o.k==='est'||o.k==='gar')&&!o.err).reduce((s,o)=>s+(o.k==='gar'?capO(o):o.w*o.h*6),0),
   hotel:S.objs.filter(o=>o.k==='hotel'&&!o.err).length,hang:S.objs.filter(o=>o.k==='hang'&&!o.err).length,carga:S.objs.filter(o=>o.k==='carga'&&!o.err).length,exec:S.objs.filter(o=>o.k==='exec'&&!o.err).length,heli:S.objs.filter(o=>o.k==='heli'&&!o.err).length,mro:S.objs.filter(o=>o.k==='mro'&&!o.err).length,run:Math.max(0,...S.objs.filter(o=>o.k==='pista').map(o=>o.len))};
- ui.dirty=true}
+ {const p=S.objs.filter(o=>o.k==='pista'),n=p.length||1;net.cx=p.length?p.reduce((s,o)=>s+o.x+o.w/2,0)/n:W/2;net.cy=p.length?p.reduce((s,o)=>s+o.y+o.h/2,0)/n+6:22}
+ if(net.comb)S.fuel=Math.min(S.fuel,net.tq);ui.dirty=true}
 const cnt=k=>S.objs.reduce((n,o)=>n+(o.k===k),0);
-function ring(o){const r=[];for(let x=o.x;x<o.x+o.w;x++){if(o.y>0)r.push([x,o.y-1]);if(o.y+o.h<H)r.push([x,o.y+o.h])}for(let y=o.y;y<o.y+o.h;y++){if(o.x>0)r.push([o.x-1,y]);if(o.x+o.w<W)r.push([o.x+o.w,y])}return r}
+function ring(o){const r=[];if(shp(o)){const m=(x,y)=>x>=o.x&&y>=o.y&&x<o.x+o.w&&y<o.y+o.h&&mask(o,x-o.x,y-o.y),s=new Set();for(const[x,y]of tls(o))for(const[a,b]of N4)if(inb(x+a,y+b)&&!m(x+a,y+b))s.add(ix(x+a,y+b));return[...s].map(i=>[i%W,(i/W)|0])}for(let x=o.x;x<o.x+o.w;x++){if(o.y>0)r.push([x,o.y-1]);if(o.y+o.h<H)r.push([x,o.y+o.h])}for(let y=o.y;y<o.y+o.h;y++){if(o.x>0)r.push([o.x-1,y]);if(o.x+o.w<W)r.push([o.x+o.w,y])}return r}
 function field(st){if(paths[st.id])return paths[st.id];const d=new Float32Array(W*H).fill(1e9),pv=new Int32Array(W*H).fill(-1),q=[];
  for(const[x,y]of ring(st)){const i=ix(x,y);if(K[i]==='taxi'){d[i]=1;q.push(i)}}
  for(let h=0;h<q.length;h++){const i=q[h],x=i%W,y=(i/W)|0;for(const[a,b]of N4)if(inb(x+a,y+b)){const j=ix(x+a,y+b),k=K[j];if(k!=='taxi'&&k!=='pista')continue;const nd=d[i]+(k==='pista'?6:1);if(nd<d[j]){d[j]=nd;pv[j]=i;q.push(j)}}}
@@ -67,7 +85,7 @@ const day=()=>Math.floor(S.T/1440),tod=()=>S.T%1440;
 const wnow=()=>(S.wx.find(w=>tod()>=w.a&&tod()<w.b)||{k:'sol'}).k;
 function genDay(){const d=day(),b=d*1440;if(!S.wx2.length)S.wx2=genWx(d);S.wx=S.wx2;S.wx2=genWx(d+1);S.wind=R()<.75?S.wind:-S.wind;
  for(const c of S.con)c.times.forEach((t,i)=>mkFl(c,b+t,i));S.fl.sort((a,b)=>a.sc-b.sc);
- S.evs=[];if(d>=1){const n=1+(R()<.55)+(S.cat>=3&&R()<.4);for(let i=0;i<n;i++)S.evs.push(b+ri(420,1200));S.evs.sort((a,b)=>a-b)}S.ev=S.evs.shift()||null}
+ S.evs=[];{const g=d-S.evd,q=R();if(d>=1&&S.evf!=='nao'&&g>1&&q<(S.evf==='raro'?(g<4?0:.3):g===2?.45:.7)){S.evs.push(b+ri(420,1200));S.evd=d}}S.ev=S.evs.shift()||null}
 function mkFl(c,sc,ti){const a=airl(c.a),cs=C[c.cls],lf=loadf();const f={id:S.nid++,no:a.k+' '+(S.nf=S.nf>=989?100:S.nf+ri(1,9)),c:c.id,a:c.a,city:c.city,cls:c.cls,kind:c.kind,mult:c.mult,sc,st:'ag',x:0,y:0,z:0,h:0,
  pin:c.kind==='pax'?Math.round(cs.pax*cl(lf+rnd(-.1,.1),.3,1)):0,pout:c.kind==='pax'?Math.round(cs.pax*cl(lf+rnd(-.1,.1),.3,1)):0,w:0,cau:'',g:0,r:0,gp:c.gp||0};S.fl.push(f);mkLg(f,ti)}
 function mkLg(f,ti){(S.lg=S.lg||{})[f.id]={id:f.id,no:f.no,a:f.a,city:f.city,cls:f.cls,kind:f.kind,sc:f.sc,c:f.c,ti,gp:f.gp||0}}
@@ -78,9 +96,18 @@ const atcCap=()=>Math.min(act('ctrl'),net.tow*6)*2,fireOk=()=>Math.min(act('fogo
 const MOV={ap:1,ro:1,ti:1,to:1,fi:1,de:1};
 function blocked(){return S.closed&&S.T<S.closed.t}
 function okWx(r){const k=wnow();return k==='tempestade'?false:k==='neblina'?r.ils:true}
-function wait(f,c,dt){f.cau=c;const m=S.stat.cau;m[c]=(m[c]||0)+dt}
-function cancel(f,why){const c=S.con.find(c=>c.id===f.c);S.stat.can++;S.stat.fl++;if(c){c.tot++;S.rel[c.a]=cl((S.rel[c.a]??50)-4,0,100)}
- const m=Math.round(C[f.cls].fee*.6);add('multa',-m);S.rep=cl(S.rep-.5,0,100);free(f);f.dead=true;if(S.lg&&S.lg[f.id]){S.lg[f.id].can=S.T;if(S.lg[f.id].s)S.lg[f.id].e=S.T}say(`Voo ${f.no} ${why}. Indenização de ${money(m)}.`,'b')}
+// caos aéreo: sobe com o mau tempo e some aos poucos; torre bem servida segura a maior parte
+const cobT=()=>cl(Math.min(act('ctrl'),net.tow*6)/(3+S.con.reduce((a,c)=>a+c.n,0)/5),0,1);
+const idealT=()=>Math.ceil(3+S.con.reduce((a,c)=>a+c.n,0)/5);
+const ptl=(s,v)=>{const n=s.fl-(s.wl||0)-(s.wc||0);return n>0?s.ok/n*100:v==null?100:v};
+const porClima=f=>(f.wxm||0)>=10||(S.caos||0)>=15||!!S.cx&&S.T-S.cx<180; // inclui a fila que sobra nas 3 horas seguintes
+function caosF(dt){const w=wnow(),p=S.objs.filter(o=>o.k==='pista'),sem=p.length?p.filter(o=>!o.ils).length/p.length:1,q=cobT(),alvo=(w==='tempestade'?100:w==='neblina'?75*sem:w==='chuva'?20:0)*(1-.75*q)*(S.fl.some(f=>f.st!=='ag')?1:.4);
+ S.caos=S.caos<alvo?Math.min(alvo,S.caos+(alvo-S.caos)*dt/45+dt*.02):Math.max(alvo,S.caos-dt*(.12+.5*q));
+ if(S.caos>=15)S.cx=S.T;
+ if(S.caos>=25&&!S.cav){S.cav=1;say(`Caos aéreo: ${Math.round(S.caos)}%. Atrasos e cancelamentos por causa do clima não geram multa. Mais controladores reduzem o caos.`,'b')}else if(S.caos<6&&S.cav){S.cav=0;say('O caos aéreo acabou. Operação normal.','g')}}
+function wait(f,c,dt){f.cau=c;if(c==='clima')f.wxm=(f.wxm||0)+dt;const m=S.stat.cau;m[c]=(m[c]||0)+dt}
+function cancel(f,why){const c=S.con.find(c=>c.id===f.c);S.stat.can++;S.stat.fl++;const tmp=porClima(f);if(tmp){S.stat.wc++;S.sat=cl(S.sat-.6,0,100)}else if(c){c.tot++;S.rel[c.a]=cl((S.rel[c.a]??50)-4,0,100)}
+ const m=tmp?0:Math.round(C[f.cls].fee*.6);if(m){add('multa',-m);S.rep=cl(S.rep-.5,0,100)}free(f);f.dead=true;if(S.lg&&S.lg[f.id]){S.lg[f.id].can=S.T;if(S.lg[f.id].s)S.lg[f.id].e=S.T}say(`Voo ${f.no} ${why}. ${m?`Indenização de ${money(m)}.`:'Foi o clima: sem multa.'}`,m?'b':'')}
 function free(f){for(const r of S.objs)if(r.k==='pista'&&r.lock===f.id)r.lock=0}
 function step(dt){S.T+=dt;const T=S.T;
  const runs=S.objs.filter(o=>o.k==='pista'),stands=S.objs.filter(o=>isG(o.k)&&!o.err);
@@ -91,8 +118,8 @@ function step(dt){S.T+=dt;const T=S.T;
  {const p=pkh();p.x=(p.x||0)+sec0-sec;p.q=Math.max(p.q||0,net.secq)}
  for(const f of S.fl){const cs=C[f.cls];
   if(f.st==='ag'){if(T>=f.sc-25){f.st='es';f.t0=T;f.sec=f.pout;f.ang=R()*6.28}continue}
-  if(f.st==='es'){f.ang+=dt*.035;f.x=W/2+Math.cos(f.ang)*34;f.y=H/2-14+Math.sin(f.ang)*26;f.z=15;f.h=f.ang+Math.PI/2;if(T<f.sc-12&&!f.prio){f.cau='';continue}
-   const lim=f.sc+150;if(T>lim){cancel(f,'desviou para outro aeroporto');continue}
+  if(f.st==='es'){f.ang+=dt*.035;f.x=net.cx+Math.cos(f.ang)*34;f.y=net.cy+Math.sin(f.ang)*26;f.z=15;f.h=f.ang+Math.PI/2;if(T<f.sc-12&&!f.prio){f.cau='';continue}
+   const lim=f.sc+150+Math.min(90,f.wxm||0);if(T>lim){cancel(f,'desviou para outro aeroporto');continue}
    if(blocked()){wait(f,'fecha',dt);continue}if(fireOk()<cs.fire){wait(f,'fogo',dt);continue}
    if(mov>=ctlLim()){wait(f,'ctrl',dt);continue}
    const fit=stands.filter(s=>s.touch===TK[f.kind]&&ORD[B[s.k].cls]>=ORD[f.cls]).sort((a,b)=>(b.id===f.gp)-(a.id===f.gp)||a.w-b.w);
@@ -135,16 +162,16 @@ function step(dt){S.T+=dt;const T=S.T;
  if(S.fl.some(f=>f.dead))S.fl=S.fl.filter(f=>!f.dead);
  // satisfação
  net.mov=mov;net.crew=crew;net.bag=bag;net.reb=reb;net.tec=tec;control(dt,mov);const load=S.fl.reduce((s,f)=>s+(f.st==='ag'?0:f.off?0:f.pout+(f.st==='so'||f.st==='ti'?f.pin*.5:0)),0);
- net.load=load;net.cap=Math.max(1,(net.term-net.shops.length*1.5)*12);
+ caosF(dt);taxis(dt);net.load=load;net.cap=Math.max(1,(net.term-net.shops.length*1.5)*12);
  const q=sats();S.sat+=(q.t-S.sat)*dt*.0016;
  for(const p of runs)p.cond=cl(p.cond+Math.min(act('tec')*1.9/runs.length,6)*dt/1440*2,0,100);
  if(S.ev&&T>=S.ev&&!S.evq){S.ev=(S.evs||[]).shift()||null;if(S.ev&&S.ev<T+60)S.ev=T+60;event()}
  if(S.closed&&T>=S.closed.t){say(S.closed.m+': operação retomada.','g');S.closed=null}
  if(S.pkn)S.pkn-=S.pkn*dt/420;const ph=pkh();ph.o=Math.max(ph.o,S.pkn||0);
  const w=wnow();if(w!==S.lw){if(S.lw){if(w==='tempestade')say('Tempestade sobre o aeroporto: pousos e decolagens suspensos.','b');if(w==='neblina')say('Neblina: só pistas com ILS operam.','b');if(w==='chuva')say('Chuva: intervalo maior entre pousos.');if((S.lw==='tempestade'||S.lw==='neblina'))say('O tempo abriu. Pistas liberadas.','g')}S.lw=w}
- if(S.auto&&net.comb&&S.fuel<net.comb*120*.25)buyFuel(net.comb*120*.6,1);
+ if(S.auto&&net.comb&&S.fuel<net.tq*.25)buyFuel(net.tq*.6,1);
 }
-function unlock(r,f){if(r&&r.lock===f.id){r.lock=0;r.cd=S.T+(wnow()==='chuva'&&!(r.ils>1)?6:wnow()==='neblina'&&!(r.ils>1)?9:1)+(r.cond<35?5:0)}}
+function unlock(r,f){if(r&&r.lock===f.id){r.lock=0;r.cd=S.T+(wnow()==='chuva'&&!(r.ils>1)?6:wnow()==='neblina'&&!(r.ils>1)?9:1)+(r.cond<35?5:0)+(S.caos||0)*.07}}
 function turn(f,a,dt){let d=((a-f.h+Math.PI)%(6.2832)+6.2832)%6.2832-Math.PI;const m=.42*dt;if(Math.abs(d)<=m){f.h=a;return true}f.h+=Math.sign(d)*m;return false}
 function follow(f,dt,free){let mv=1*dt;while(mv>0&&f.pi<f.path.length){const p=f.path[f.pi],dx=p[0]-f.x,dy=p[1]-f.y,d=Math.hypot(dx,dy);
   if(!free){const ti=ix(p[0]|0,p[1]|0);if(K[ti]==='pista'&&K[ix(f.x|0,f.y|0)]!=='pista'){const r=obj(O[ti]);if(r&&r.lock&&r.lock!==f.id)return false}
@@ -152,17 +179,21 @@ function follow(f,dt,free){let mv=1*dt;while(mv>0&&f.pi<f.path.length){const p=f
   if(d>.02&&!(f.push&&f.pi<=1)){const a=Math.atan2(dy,dx);turn(f,a,dt*2.2)}
   if(d<=mv){f.x=p[0];f.y=p[1];mv-=d;f.pi++;if(f.pi>1)f.push=false}else{f.x+=dx/d*mv;f.y+=dy/d*mv;mv=0}}
  f.stk=Math.max(0,(f.stk||0)-dt*.5);return f.pi>=f.path.length}
-function depart(f){const cs=C[f.cls],c=S.con.find(c=>c.id===f.c),late=S.T>DEP(f)+TOL,px=f.pin+f.pout;S.stat.fl++;S.stat[late?'late':'ok']++;S.stat.pax+=px;
- if(c){c.tot++;if(!late)c.ok++;S.rel[c.a]=cl((S.rel[c.a]??50)+(late?-1:.8),0,100)}
+function depart(f){const cs=C[f.cls],c=S.con.find(c=>c.id===f.c),lt0=S.T>DEP(f)+TOL,tmp=lt0&&porClima(f),late=lt0&&!tmp,px=f.pin+f.pout;S.stat.fl++;S.stat[tmp?'wl':late?'late':'ok']++;S.stat.pax+=px;
+ if(c&&!tmp){c.tot++;if(!late)c.ok++;S.rel[c.a]=cl((S.rel[c.a]??50)+(late?-1:.8),0,100)}
  if(px){add('emb',f.pout*S.fee);for(const k in SHOP){const v=px*shopOf(k);if(v){add('com',v);const q=S.stat.sh=S.stat.sh||{};q[k]=(q[k]||0)+v}}const spl=Math.max(0,net.park-(S.pkn||0)),dm=px*pkq(S.park)*mod('park'),n=Math.min(spl,dm);S.pkn=(S.pkn||0)+n;S.stat.park+=n;S.stat.pkd=(S.stat.pkd||0)+dm;const ph=pkh();ph.d+=dm;ph.n+=n;add('park',n*S.park*2.2)}
- else add('com',0)}
+ if(px&&net.taxi){const d=px*txq(S.txm==='coop'?45:S.txf);S.stat.txd+=d;if(S.txm==='coop'){S.stat.txn+=d;add('taxi',d*COOP)}else S.txw+=d}}
 const rxCap=()=>{const g=act('seg'),a=Math.min(g,S.ct*2);return a*RXE.ct.v+Math.min(g-a,S.rx*2)*RXE.rx.v};
-const ctlLim=()=>Math.max(1,Math.round(atcCap()*S.lim/100))*(atcCap()>0);
-function acSat(){const vaga=cl(net.park/Math.max(1,dpax()*.13)*80+20,0,100),preco=cl(100-Math.max(0,S.park-25)*2.2,0,100);return{vaga,preco,t:vaga*.65+preco*.35}}
+const ctlLim=()=>Math.max(1,Math.round(atcCap()*S.lim/100*(1-.45*(S.caos||0)/100)))*(atcCap()>0);
+function acSat(){const vaga=cl(net.park/Math.max(1,dpax()*.13)*80+20,0,100),preco=cl(100-Math.max(0,S.park-25)*2.2,0,100);return{vaga,preco,t:cl(vaga*.65+preco*.35+txCob()*15-(net.taxi&&S.txm!=='coop'?Math.max(0,S.txf-60)*.3:0),0,100)}}
+// ---------- táxi do aeroporto: frota própria (fila e corridas) ou cooperativa (comissão)
+const txq=p=>.16*cl(1.6-p/75,.1,1.3),COOP=11;
+function taxis(dt){if(!net.taxi||S.txm==='coop'){S.txw=0;return}const k=Math.min(S.txw,S.veh.tax*dt/40);if(k>0){S.txw-=k;S.stat.txn+=k;add('taxi',k*S.txf)}S.txw-=S.txw*dt/100}
+const txCob=()=>!net.taxi?0:S.txm==='coop'?.7:cl(S.veh.tax*28/Math.max(1,dpax()*txq(S.txf)),0,1);
 // ---------- controladores: carga e risco
 const risk=l=>.0012*Math.max(0,l-.8)**2;
 const ctlLoad=()=>atcCap()?(net.mov||0)/atcCap():(net.mov?2:0);
-function control(dt,mov){const l=atcCap()?mov/atcCap():(mov?2:0),p=pkh();p.c=Math.max(p.c||0,l*100);const r=mov>1?risk(l)*dt:0;p.r=(p.r||0)+r;S.acd=Math.max(0,(S.acd||0)-dt);
+function control(dt,mov){const l=atcCap()?mov/atcCap():(mov?2:0),p=pkh();p.c=Math.max(p.c||0,l*100);const r=mov>1?risk(l)*(1+(S.caos||0)/60)*dt:0;p.r=(p.r||0)+r;S.acd=Math.max(0,(S.acd||0)-dt);
  if(quiet||demoMode)return;if(l>1&&!p.av){p.av=1;say(`Controladores sobrecarregados: ${Math.round(l*100)}% da capacidade. O risco de acidente aumenta.`,'b')}
  if(r&&!S.acd&&R()<r){S.acd=300;accident(l)}}
 function accident(l){const x=R()*(.6+l*.5),pc=Math.round(l*100),g=x>1?2:x>.62?1:0,D=[['Quase colisão',40000,3,0,'Duas aeronaves receberam autorizações conflitantes e passaram perto demais uma da outra.'],['Choque no solo',160000,8,2,'A ponta da asa de um avião atingiu outra aeronave durante a manobra. Ninguém se feriu, mas a pista precisa ser liberada.'],['Colisão na pista',450000,15,5,'Uma aeronave entrou na pista durante uma operação e houve colisão. Todos foram retirados em segurança, com danos graves às aeronaves.']][g];
@@ -174,7 +205,7 @@ function helis(dt,mov){const t=tod(),k=wnow(),ok=!blocked()&&k!=='tempestade'&&k
  if(net.heli&&ok&&S.hpol!=='fechado'&&t>360&&t<1260&&S.hl.length<net.heli*2+1&&R()<dt*.013*net.heli*(.5+S.rep/100)*cl(1.7-S.hfee/6500,.1,1.5)*mod('heli'))S.hl.push({id:S.nid++,st:'es',w:0,a:R()*6.28,c:pick(HCOL),x:0,y:0,z:8,h:0});
  const pads=S.objs.filter(o=>o.k==='heli'&&!o.err);
  for(const h of S.hl){const vez=S.hpol==='livre'||mov<lim;
-  if(h.st==='es'){h.w+=dt;h.a+=dt*.05;const c=pads[0]||{x:46,y:10};h.x=c.x+Math.cos(h.a)*13;h.y=c.y+Math.sin(h.a)*13;h.z=8;h.h=h.a+1.57;const p=pads.find(p=>!S.hl.some(q=>q.pad===p.id));
+  if(h.st==='es'){h.w+=dt;h.a+=dt*.05;const c=pads[0]||{x:82,y:10};h.x=c.x+Math.cos(h.a)*13;h.y=c.y+Math.sin(h.a)*13;h.z=8;h.h=h.a+1.57;const p=pads.find(p=>!S.hl.some(q=>q.pad===p.id));
    if(p&&ok&&vez&&fireOk()>=4){h.st='in';h.pad=p.id;h.k=0;h.sx=h.x;h.sy=h.y;mov++}else if(h.w>45){h.dead=1;S.stat.hlost=(S.stat.hlost||0)+1}}
   else{const p=obj(h.pad);if(!p){h.dead=1;continue}const cx=p.x+1,cy=p.y+1;
    if(h.st==='in'){h.k+=dt/9;const e=Math.min(1,h.k*1.25);h.h=Math.atan2(cy-h.sy,cx-h.sx);h.x=h.sx+(cx-h.sx)*e;h.y=h.sy+(cy-h.sy)*e;h.z=h.k<.6?8-h.k*6:Math.max(0,4.4*(1-(h.k-.6)/.4));if(h.k>=1){h.st='so';h.x=cx;h.y=cy;h.z=0;h.t=ri(25,70);add('heli',S.hfee);S.stat.he=(S.stat.he||0)+1;if(!quiet)fx(cx,cy,'poeira')}}
@@ -187,9 +218,9 @@ const dpax=()=>Math.max(250,S.con.reduce((s,c)=>s+(c.kind==='pax'?c.n*C[c.cls].p
 const cov=k=>Math.min(1,net.shops.filter(s=>s===k).length*900/dpax());
 const shopOf=k=>SHOP[k].r*cov(k)*S.shp/100*cl(1.7-S.shp/100*.7,.3,1.3)*mod('lojas');
 function sats(){const esp=cl(130-70*(net.load||0)/(net.cap||1),0,100),seg=cl(105-(net.secq||0)/Math.max(.4,rxCap())*.9,0,100),lim=cl(act('limp')*14/Math.max(1,net.term)*90,0,100),
- d=S.stat,ot=d.fl>2?d.ok/d.fl*100:S.otp,ser=cov('cafe')*38+cov('rest')*27+cov('loja')*15+cov('vip')*20-Math.max(0,S.shp-100)*.5,ac=acSat().t;
- const t=cl(esp*.24+seg*.18+lim*.15+ot*.23+cl(ser,0,100)*.12+cl(ac,0,100)*.08-Math.max(0,S.fee-45)*.35+(45-Math.min(45,S.fee))*.15-adExc()*7,0,100);return{esp,seg,lim,ot,ser:cl(ser,0,100),ac:cl(ac,0,100),t}}
-function buyFuel(n,q){n=Math.min(n,net.comb*120-S.fuel);if(n<1)return;add('cfuel',-n*S.fp);S.fuel+=n;if(!q)say(`Comprados ${int(n)} mil litros por ${money(n*S.fp)}.`)}
+ d=S.stat,ot=d.fl-d.wl-d.wc>2?ptl(d):S.otp,ser=cov('cafe')*38+cov('rest')*27+cov('loja')*15+cov('vip')*20-Math.max(0,S.shp-100)*.5,ac=acSat().t;
+ const t=cl(esp*.24+seg*.18+lim*.15+ot*.23+cl(ser,0,100)*.12+cl(ac,0,100)*.08-Math.max(0,S.fee-45)*.35+(45-Math.min(45,S.fee))*.15-adExc()*7-(S.caos||0)*.25,0,100);return{esp,seg,lim,ot,ser:cl(ser,0,100),ac:cl(ac,0,100),t}}
+function buyFuel(n,q){n=Math.min(n,net.tq-S.fuel);if(n<1)return;add('cfuel',-n*S.fp);S.fuel+=n;if(!q)say(`Comprados ${int(n)} mil litros por ${money(n*S.fp)}.`)}
 // ---------- contratos
 function infra(){return S.objs.some(o=>o.k==='gG'&&!o.err)?3:S.objs.some(o=>o.k==='gM'&&!o.err)?2:1}
 function reqs(o){const c=C[o.cls],g=S.objs.filter(s=>isG(s.k)&&!s.err&&s.touch===TK[o.kind]&&ORD[B[s.k].cls]>=ORD[o.cls]);
@@ -201,22 +232,22 @@ function genOf(ren){if(ren)return{...ren,id:S.nid++,exp:3,ren:true,mult:ren.mult
  if(net.mro&&R()<.28){const a=pick(AIR.filter(a=>!a.g&&!a.e)),cls=pick(mx>=3?['M','M','G']:mx>=2?['P','M','M']:['P']);return{id:S.nid++,a:a.n,city:pick(CIT[cls]),cls,kind:'mro',n:1,mult:rnd(.9,1.15)*(.9+S.rep/450),dur:ri(8,18),otp:pick([50,55,60]),exp:ri(2,4),spread:true,times:null}}
  const cargo=S.cat>=2&&R()<.22;
  const a=pick(AIR.filter(a=>!a.e&&cargo?a.g:!a.g&&!a.e&&(cls==='G'?a.i:cls==='P'?!a.i:R()<.9||a.i)));
- return{id:S.nid++,a:a.n,city:pick(CIT[cls]),cls,kind:cargo?'carga':'pax',n:cls==='P'?ri(2,4):cls==='M'?ri(1,4):ri(1,2),mult:rnd(.88,1.15)*(.9+S.rep/450)*(1+((S.rel[a.n]??50)-50)/500),dur:ri(10,24),otp:pick([55,60,65,70,75,80]),exp:ri(2,4),vip:cls==='G'&&R()<.5,spread:false,times:null}}
+ return{id:S.nid++,a:a.n,city:pick(CIT[cls]),cls,kind:cargo?'carga':'pax',n:cls==='P'?ri(2,S.cat>3?6:4):cls==='M'?ri(1,S.cat>3?6:4):ri(1,S.cat>4?4:2),mult:rnd(.88,1.15)*(.9+S.rep/450)*(1+((S.rel[a.n]??50)-50)/500),dur:ri(10,24),otp:pick([55,60,65,70,75,80]),exp:ri(2,4),vip:cls==='G'&&R()<.5,spread:false,times:null}}
 function sign(o){const c=mkCon(airl(o.a),o.city,o.cls,o.kind,o.n,o.mult,o.dur,o.otp,o.spread);c.times=[...o.times];c.gp=o.gp||0;S.con.push(c);S.of=S.of.filter(q=>q!==o);const b=day()*1440;c.times.forEach((t,i)=>{if(b+t>S.T+30)mkFl(c,b+t,i)});S.fl.sort((a,b)=>a.sc-b.sc);S.tut.con=1;say(`Contrato assinado: ${c.a}, ${c.n} ${c.n>1?'voos':'voo'} por dia para ${c.city}.`,'g');snd('ok')}
 // ---------- fechamento
 function close(){const s=S.stat,t=S.today;
  const wages=Object.keys(STF).reduce((a,k)=>a+S.staff[k]*STF[k].pay,0)*S.wage/100;add('sal',-wages);
- let man=S.taxi.length*35+S.via.length*15;for(const o of S.objs)man+=o.k==='pista'?o.len*230:o.k==='term'?o.w*o.h*85:o.k==='est'?o.w*o.h*25:B[o.k].c*.006;man+=net.shops.reduce((a,k)=>a+SHOP[k].up,0);man*=1.6;man+=(S.veh.bag*VEH.bag.up+S.veh.reb*VEH.reb.up+S.rx*RXE.rx.up+S.ct*RXE.ct.up)*MK;add('man',-man);
+ let man=S.taxi.length*35+S.via.length*15;for(const o of S.objs)man+=o.k==='pista'?o.len*230:o.k==='term'?area(o)*85:o.k==='est'?o.w*o.h*25:worth(o)*.006;man+=net.shops.reduce((a,k)=>a+SHOP[k].up,0);man*=1.6;man+=(S.veh.bag*VEH.bag.up+S.veh.reb*VEH.reb.up+(S.txm==='coop'?0:S.veh.tax*VEH.tax.up)+S.rx*RXE.rx.up+S.ct*RXE.ct.up)*MK;add('man',-man);
  if(net.hotel)add('hotel',Math.min(net.hotel*70,s.pax*.03)*260);
  if(net.hang)add('hang',Math.min(net.hang*8,s.fl*.35)*5200);
  for(const l of S.loans){add('juros',-l.p);l.n--}S.loans=S.loans.filter(l=>l.n>0);
- S.otp=s.fl?s.ok/s.fl*100:S.otp;const alvo=S.sat*.5+S.otp*.35+cl(fireOk()*4+act('seg')*3,0,100)*.15;S.rep=cl(S.rep+(alvo-S.rep)*.1,0,100);
- const notes=[];adFecha(notes);for(const m of S.mods)if(--m.d<=0)notes.push(`Acabou o efeito: ${m.n}, ${MODN[m.k].toLowerCase()}.`);S.mods=S.mods.filter(m=>m.d>0);
+ S.otp=ptl(s,S.otp);const alvo=S.sat*.5+S.otp*.35+cl(fireOk()*4+act('seg')*3,0,100)*.15;S.rep=cl(S.rep+(alvo-S.rep)*.1,0,100);
+ const notes=[];if(s.wl||s.wc)notes.push(`Clima: ${s.wl} ${s.wl===1?'atraso':'atrasos'} e ${s.wc} ${s.wc===1?'cancelamento':'cancelamentos'}, sem multa e fora da conta de pontualidade dos contratos.`);adFecha(notes);for(const m of S.mods)if(--m.d<=0)notes.push(`Acabou o efeito: ${m.n}, ${MODN[m.k].toLowerCase()}.`);S.mods=S.mods.filter(m=>m.d>0);
  for(const c of S.con){c.left--;if(c.tot>=c.n*3){const p=c.ok/c.tot*100;if(p<c.otp){c.bad++;const m=Math.round(C[c.cls].fee*c.n*.5);add('multa',-m);notes.push(`${c.a} cobrou ${money(m)}: ${Math.round(p)}% de pontualidade, contrato pede ${c.otp}%.`);if(c.bad>=3){c.left=0;c.brk=1;notes.push(`${c.a} rompeu o contrato de ${c.city}.`)}}else c.bad=0;c.ok=0;c.tot=0}}
  for(const c of S.con)if(c.left<=0&&!c.brk){S.of.unshift(genOffer({a:c.a,city:c.city,cls:c.cls,kind:c.kind,n:c.n,mult:c.mult,dur:ri(12,24),otp:c.otp,spread:c.spread,gp:c.gp||0,times:[...c.times]}));notes.push(`O contrato ${c.a}, ${c.city}, terminou. A renovação está em Contratos.`)}
  S.con=S.con.filter(c=>c.left>0);
  for(const l of S.trn)l.d--;S.trn=S.trn.filter(l=>l.d>0);
- S.of.forEach(o=>o.exp--);S.of=S.of.filter(o=>o.exp>0);const nf=S.rep>70?3:S.rep>35?2:1;for(let i=0;i<nf+(S.of.length<2?1:0)&&S.of.length<8;i++)S.of.push(genOffer());
+ S.of.forEach(o=>o.exp--);S.of=S.of.filter(o=>o.exp>0);const nf=S.rep>70?3:S.rep>35?2:1,mais=Math.min(3,Math.floor(Math.max(0,capDia().m-S.con.reduce((a,c)=>a+c.n,0))/15));for(let i=0;i<nf+mais+(S.of.length<2?1:0)&&S.of.length<12;i++)S.of.push(genOffer());
  for(const a of AIR)S.rel[a.n]=cl((S.rel[a.n]??50)+(100-S.land100)/12,0,100);
  S.fp=cl(S.fp*rnd(.9,1.11)+(1100-S.fp)*.08,750,1700);
  if(S.wage<95&&R()<(95-S.wage)/80)S.strike=1;
@@ -281,9 +312,9 @@ EV.push(
 {k:'influ',t:'Influenciadora no saguão',ok:temTerm,b:()=>'Uma influenciadora com 4 milhões de seguidores quer gravar um vídeo aqui hoje.',o:[['Liberar a gravação','Depende de como está o aeroporto hoje',()=>{if(S.sat>=60){rp(4);efeito('lojas',1.2,2,'Vídeo da influenciadora');return'Ela amou o lugar. Reputação +4 e lojas vendendo 20% mais por 2 dias.'}rp(-3);return'Ela filmou a bagunça do saguão. Reputação −3.'}],['Cobrar pelo espaço','Recebe R$ 15 mil',()=>{add('outros',15000);return'Ela pagou, gravou rápido e foi embora.'}]]},
 {k:'feriado',t:'Feriado prolongado',b:()=>'A procura por viagens disparou para os próximos dias.',o:[['Contratar reforço temporário','Custa R$ 30 mil',()=>{add('sal',-30000);efeito('voos',1.18,3,'Feriado');efeito('park',1.4,3,'Feriado');rp(1);return'Voos mais cheios por 3 dias e equipe preparada. Reputação +1.'}],['Seguir com a equipe atual','Mais passageiros, atendimento pior',()=>{efeito('voos',1.18,3,'Feriado');efeito('park',1.4,3,'Feriado');st2(-6);return'Voos mais cheios por 3 dias, mas o atendimento sofreu. Satisfação −6.'}]]},
 {k:'estrada',t:'Obra na rodovia',ok:()=>net.park>0,b:()=>'A rodovia entra em obras e o acesso de carro fica complicado.',o:[['Oferecer ônibus gratuito','Custa R$ 40 mil',()=>{add('multa',-40000);st2(3);return'Os passageiros chegaram sem problema. Satisfação +3.'}],['Só avisar os passageiros','Menos carros por 3 dias',()=>{efeito('park',.5,3,'Obra na rodovia');st2(-3);return'O estacionamento perde metade da procura por 3 dias. Satisfação −3.'}]]},
-{k:'promo',t:'Combustível em promoção',ok:()=>net.comb>0&&net.comb*120-S.fuel>=30,b:()=>{const n=Math.min(80,Math.floor(net.comb*120-S.fuel));return`Um fornecedor quer girar o estoque: ${n} mil litros com 40% de desconto, por ${money(n*S.fp*.6)}.`},o:[['Comprar tudo','',()=>{const n=Math.min(80,Math.floor(net.comb*120-S.fuel)),c=n*S.fp*.6;if(S.cash<c)return'O caixa não cobre a compra. O fornecedor procurou outro aeroporto.';add('cfuel',-c);S.fuel+=n;return`Tanque abastecido com ${n} mil litros por ${money(c)}.`}],['Recusar','',()=>'Fica para a próxima.']]},
+{k:'promo',t:'Combustível em promoção',ok:()=>net.comb>0&&net.tq-S.fuel>=30,b:()=>{const n=Math.min(80,Math.floor(net.tq-S.fuel));return`Um fornecedor quer girar o estoque: ${n} mil litros com 40% de desconto, por ${money(n*S.fp*.6)}.`},o:[['Comprar tudo','',()=>{const n=Math.min(80,Math.floor(net.tq-S.fuel)),c=n*S.fp*.6;if(S.cash<c)return'O caixa não cobre a compra. O fornecedor procurou outro aeroporto.';add('cfuel',-c);S.fuel+=n;return`Tanque abastecido com ${n} mil litros por ${money(c)}.`}],['Recusar','',()=>'Fica para a próxima.']]},
 {k:'vaza',t:'Vazamento no tanque',ok:()=>net.comb>0&&S.fuel>15,b:()=>'Um sensor acusou vazamento no tanque de combustível.',o:[['Mandar os bombeiros conterem','Melhor com 8 ou mais bombeiros',()=>{const ok=fireOk()>=8,p=Math.min(S.fuel,ok?5:25);S.fuel-=p;if(ok)return'Contido em minutos. Só 5 mil litros perdidos.';add('multa',-40000);return`A contenção demorou: ${int(p)} mil litros perdidos e R$ 40 mil de multa ambiental.`}],['Fechar e trocar a válvula','45 minutos parado e R$ 15 mil',()=>{shut(.75,'Reparo no tanque');add('man',-15000);return'Válvula trocada, sem nenhuma perda.'}]]},
-{k:'caminhao',t:'Greve dos caminhoneiros',ok:()=>net.comb>0,b:()=>'O combustível deve encarecer enquanto durar a paralisação.',o:[['Encher o tanque agora','Pelo preço de hoje',()=>{const n=Math.min(net.comb*120-S.fuel,Math.max(0,S.cash)/S.fp);buyFuel(n,1);S.fp=cl(S.fp*1.4,750,1700);return`Você garantiu ${int(Math.max(0,n))} mil litros antes da alta de 40%.`}],['Esperar passar','',()=>{S.fp=cl(S.fp*1.4,750,1700);return'O combustível subiu 40%. O preço volta ao normal aos poucos.'}]]},
+{k:'caminhao',t:'Greve dos caminhoneiros',ok:()=>net.comb>0,b:()=>'O combustível deve encarecer enquanto durar a paralisação.',o:[['Encher o tanque agora','Pelo preço de hoje',()=>{const n=Math.min(net.tq-S.fuel,Math.max(0,S.cash)/S.fp);buyFuel(n,1);S.fp=cl(S.fp*1.4,750,1700);return`Você garantiu ${int(Math.max(0,n))} mil litros antes da alta de 40%.`}],['Esperar passar','',()=>{S.fp=cl(S.fp*1.4,750,1700);return'O combustível subiu 40%. O preço volta ao normal aos poucos.'}]]},
 {k:'feira',t:'Feira gastronômica',ok:()=>net.shops.length>0,b:()=>'Produtores da região propõem uma feira no saguão, com comida típica.',o:[['Receber a feira','Custa R$ 25 mil',()=>{add('multa',-25000);efeito('lojas',1.5,3,'Feira gastronômica');st2(4);return'Sucesso! Lojas vendem 50% mais por 3 dias. Satisfação +4.'}],['Recusar','',()=>'A feira foi para a praça da cidade.']]},
 {k:'escola',t:'Visita de uma escola',ok:temTerm,b:()=>'Sessenta crianças querem conhecer o aeroporto hoje.',o:[['Receber com guia','Ocupa 3 seguranças por um tempo',()=>{if(act('seg')>=4){rp(2);st2(2);return'As crianças adoraram ver os aviões. Reputação +2 e satisfação +2.'}st2(-5);return'Faltou gente para acompanhar e a fila do raio X travou. Satisfação −5.'}],['Remarcar','',()=>'A escola remarcou para o ano que vem.']]},
 {k:'sistema',t:'Pane no sistema de check-in',ok:temTerm,b:()=>'O sistema de check-in caiu e a fila não para de crescer.',o:[['Chamar o suporte de emergência','Custa R$ 45 mil',()=>{add('multa',-45000);return'O sistema voltou em dez minutos.'}],['Fazer tudo à mão','Satisfação cai',()=>{st2(-7);return'Canetas, papéis e paciência. O sistema voltou no fim da tarde. Satisfação −7.'}]]},
@@ -305,35 +336,39 @@ EV.push(
 function can(x,y){if(!inb(x,y)||y<2)return'Fora do mapa';if(!own(x,y))return'Terreno não é seu';return''}
 function plan(t,a,b){ // a,b quadras; devolve {tiles,cost,err,make}
  const D=B[t],p={t,tiles:[],cost:0,err:''};const bad=(x,y,al)=>{const e=can(x,y);if(e)return e;const k=K[ix(x,y)];return k&&k!==al?'Lugar ocupado':''};
- if(D.s){p.rect=[a[0],a[1],D.s,D.s];p.cost=D.c}
- else if(t==='term'||t==='est'){const x=Math.min(a[0],b[0]),y=Math.min(a[1],b[1]);p.rect=[x,y,Math.abs(a[0]-b[0])+1,Math.abs(a[1]-b[1])+1];p.cost=D.c*p.rect[2]*p.rect[3];if(t==='term'&&Math.min(p.rect[2],p.rect[3])<2)p.err='Arraste pelo menos 2 x 2'}
+ if(D.s){p.rect=[a[0],a[1],D.s,D.s];p.cost=D.c;p.r=ui.rot||0}
+ else if(t==='term'||t==='est'){const x=Math.min(a[0],b[0]),y=Math.min(a[1],b[1]);p.rect=[x,y,Math.abs(a[0]-b[0])+1,Math.abs(a[1]-b[1])+1];const s=t==='term'&&ui.tool==='term'&&ui.sh||'R';if(s==='O'){const n=cl(Math.max(p.rect[2],p.rect[3]),4,12);p.rect=[b[0]<a[0]?a[0]-n+1:a[0],b[1]<a[1]?a[1]-n+1:a[1],n,n]}
+  if(s!=='R'){p.sh=s;p.sr=ui.rot||0}p.cost=D.c*area({x:0,y:0,w:p.rect[2],h:p.rect[3],sh:p.sh,sr:p.sr});const mn=Math.min(p.rect[2],p.rect[3]),q={R:2,L:4,O:4}[s]||6;if(t==='term'&&mn<q)p.err=`Arraste pelo menos ${q} x ${q}`}
  else if(t==='pista'){const hx=Math.abs(b[0]-a[0])>=Math.abs(b[1]-a[1]),d=hx?0:1;let s=Math.min(a[d],b[d]),e=Math.max(a[d],b[d])+1,o=a[1-d];
   let ext=null;for(const r of S.objs)if(r.k==='pista'&&r.d===d){const ro=d?r.x:r.y,rs=d?r.y:r.x;if((o===ro||o===ro+1)&&s<=rs+r.len&&e>=rs){ext=r;o=ro;s=Math.min(s,rs);e=Math.max(e,rs+r.len)}}
   const len=e-s;p.rect=d?[o,s,2,len]:[s,o,len,2];p.ext=ext;p.len=len;p.d=d;p.cost=D.c*(len-(ext?ext.len:0));if(len<10)p.err='Mínimo de 10 quadras ('+len+')';if(ext&&p.cost===0)p.err='Arraste para além da ponta'}
  else{const hx=Math.abs(b[0]-a[0])>=Math.abs(b[1]-a[1]);const c=hx?[b[0],a[1]]:[a[0],b[1]];const line=(u,v)=>{const n=Math.max(Math.abs(v[0]-u[0]),Math.abs(v[1]-u[1]));for(let i=0;i<=n;i++)p.tiles.push([u[0]+Math.sign(v[0]-u[0])*i,u[1]+Math.sign(v[1]-u[1])*i])};line(a,c);if(c[0]!==b[0]||c[1]!==b[1]){p.tiles.pop();line(c,b)}
   for(const[q,w]of p.tiles){const e=bad(q,w,t);if(e)p.err=e;else if(!K[ix(q,w)])p.cost+=D.c}if(!p.cost&&!p.err)p.err='Já construído'}
- if(p.rect){const[x,y,w,h]=p.rect;for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){p.tiles.push([i,j]);const e=bad(i,j,null);if(e&&!(p.ext&&inb(i,j)&&O[ix(i,j)]===p.ext.id))p.err=p.err||e}}
+ if(p.rect){const[x,y,w,h]=p.rect;for(const[i,j]of tls({x,y,w,h,sh:p.sh,sr:p.sr})){p.tiles.push([i,j]);const e=bad(i,j,null);if(e&&!(p.ext&&inb(i,j)&&O[ix(i,j)]===p.ext.id))p.err=p.err||e}}
  if(D.cat>S.cat)p.err='Libera na categoria '+CAT[D.cat].n;
  if(!p.err&&p.cost>S.cash)p.err='Caixa insuficiente';return p}
 let undoS=[];
 function build(p){const u={lb:p.ext?'Ampliação de pista':B[p.t].n+(p.tiles.length>1&&!p.rect?` (${p.tiles.length} quadras)`:''),cost:p.cost,ids:[],tiles:[]};add('obra',-p.cost);
  if(p.rect){const[x,y,w,h]=p.rect;if(p.ext){u.run=p.ext.id;u.prev=[p.ext.x,p.ext.y,p.ext.w,p.ext.h,p.ext.len];Object.assign(p.ext,{x,y,w,h,len:p.len})}
-  else{const o={id:S.nid++,k:p.t,x,y,w,h,bt:Date.now()};if(p.t==='pista')Object.assign(o,{len:p.len,d:p.d,ils:false,cond:100});if(p.t==='term')o.shops=[];S.objs.push(o);u.ids.push(o.id)}}
+  else{const o={id:S.nid++,k:p.t,x,y,w,h,bt:Date.now()};if(p.t==='pista')Object.assign(o,{len:p.len,d:p.d,ils:false,cond:100});if(p.t==='term')o.shops=[];if(p.sh){o.sh=p.sh;o.sr=p.sr}if(p.r&&!isG(p.t))o.r=p.r;S.objs.push(o);u.ids.push(o.id)}}
  else for(const[x,y]of p.tiles){const i=ix(x,y);if(!K[i]){S[p.t].push(i);K[i]=p.t;u.tiles.push(i)}}u.t=p.t;
  undoS.push(u);if(undoS.length>30)undoS.shift();rebuild();snd('obra');return u}
 const busy=id=>S.hl.some(h=>h.pad===id)||S.fl.some(f=>f.g===id||(f.run===id&&['ap','ro','de','fi','to'].includes(f.st)));
 function undo(){const u=undoS.pop();if(!u)return say('Nada para desfazer.');if(u.dem){const d=u.dem;if(d.add.some(busy)){undoS.push(u);return say('Há um avião usando essa pista. Tente em instantes.','b')}S.objs=S.objs.filter(o=>!d.add.includes(o.id));for(const o of d.rem){o.bt=0;if(o.k==='pista')o.lock=0;S.objs.push(o)}for(const i of d.tx)S.taxi.push(i);for(const i of d.vi)S.via.push(i);add('obra',u.cost);rebuild();return say('Demolição desfeita.','g')}if(u.ids.some(busy)||(u.run&&busy(u.run))||(u.mv&&busy(u.mv))){undoS.push(u);return say('Há um avião usando essa obra. Tente em instantes.','b')}
- if(u.mv){const o=obj(u.mv);if(o)[o.x,o.y]=u.from}
+ if(u.up){const o=obj(u.up);if(o)o.lv=lv(o)-1}if(u.mv){const o=obj(u.mv);if(o)Object.assign(o,u.from)}
  if(u.run){const r=obj(u.run);if(r)[r.x,r.y,r.w,r.h,r.len]=u.prev}S.objs=S.objs.filter(o=>!u.ids.includes(o.id));if(u.tiles.length){const s=new Set(u.tiles);S[u.t]=S[u.t].filter(i=>!s.has(i))}add('obra',u.cost);rebuild();say(`Obra desfeita. ${money(u.cost)} devolvidos.`)}
-const worth=o=>o.k==='pista'?B.pista.c*o.len:B[o.k].s?B[o.k].c:B[o.k].c*o.w*o.h;
+const worth=o=>o.k==='pista'?B.pista.c*o.len:B[o.k].s?B[o.k].c+(UP[o.k]?UP[o.k].c.slice(0,lv(o)+1).reduce((a,b)=>a+b,0):0):B[o.k].c*area(o);
+function ampP(o){const u=UP[o.k],n=lv(o)+1;return !u||n>=u.v.length?null:{n,cost:u.c[n],v:u.v[n]}}
+function amplia(o){const p=ampP(o);if(!p)return;if(S.cash<p.cost)return say('Caixa insuficiente.','b');o.lv=p.n;add('obra',-p.cost);undoS.push({lb:UP[o.k].n,cost:p.cost,ids:[],tiles:[],up:o.id});rebuild();snd('obra');say(`Pronto: agora são ${int(p.v)} ${UP[o.k].u}.`,'g')}
 // demolição: um toque pega a obra inteira; arrastar marca só uma parte de pista, terminal ou estacionamento
 function demPlan(a,b,m='inteira'){const um=m==='inteira',x0=cl(Math.min(a[0],b[0]),0,W-1),x1=cl(Math.max(a[0],b[0]),0,W-1)+1,y0=cl(Math.min(a[1],b[1]),2,H-1),y1=cl(Math.max(a[1],b[1]),2,H-1)+1,p={t:'demo',tiles:[],cost:0,tx:[],vi:[],parts:[],ref:0,area:[x0,y0,x1,y1],m},ids=new Set(),n={};
  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=ix(x,y),k=K[i];if(k==='taxi'){p.tx.push(i);p.tiles.push([x,y]);p.ref+=B.taxi.c*.4}else if(k==='via'){p.vi.push(i);p.tiles.push([x,y]);p.ref+=B.via.c*.4}else if(O[i]&&m!=='vias')ids.add(O[i])}
  for(const id of ids){const o=obj(id);let pc=[],q=1,un='';
   if(!um&&o.k==='pista'){const s=o.d?o.y:o.x;let c0=Math.max(0,(o.d?y0:x0)-s),c1=Math.min(o.len,(o.d?y1:x1)-s);if(c0<3)c0=0;if(o.len-c1<3)c1=o.len;for(const[u,v]of[[0,c0],[c1,o.len]])if(v>u)pc.push(o.d?{x:o.x,y:o.y+u,w:2,h:v-u,len:v-u}:{x:o.x+u,y:o.y,w:v-u,h:2,len:v-u});q=c1-c0;un=q<o.len?`${q} quadra${q>1?'s':''} de pista`:''}
+  else if(!um&&shp(o)){const T=tls(o),f=T.filter(([x,y])=>!(x>=x0&&x<x1&&y>=y0&&y<y1));pc=rets(f).map(c=>({...c,sh:'R',sr:0}));const k=T.length-f.length;un=pc.length?`${k} quadra${k>1?'s':''} de terminal`:''}
   else if(!um&&(o.k==='term'||o.k==='est')){const X0=Math.max(x0,o.x),X1=Math.min(x1,o.x+o.w),Y0=Math.max(y0,o.y),Y1=Math.min(y1,o.y+o.h);for(const[x,y,w,h]of[[o.x,o.y,o.w,Y0-o.y],[o.x,Y1,o.w,o.y+o.h-Y1],[o.x,Y0,X0-o.x,Y1-Y0],[X1,Y0,o.x+o.w-X1,Y1-Y0]])if(w>0&&h>0)pc.push({x,y,w,h});un=pc.length?`${(X1-X0)*(Y1-Y0)} quadra${(X1-X0)*(Y1-Y0)>1?'s':''} de ${o.k==='term'?'terminal':'estacionamento'}`:''}
   pc=pc.map(c=>({...o,...c,lock:0,bt:0})).sort((u,v)=>v.w*v.h-u.w*u.h);p.parts.push({o,pc});p.ref+=(worth(o)-pc.reduce((s,c)=>s+worth(c),0))*.4;
-  const kp=new Set(pc.flatMap(c=>{const l=[];for(let y=c.y;y<c.y+c.h;y++)for(let x=c.x;x<c.x+c.w;x++)l.push(ix(x,y));return l}));for(let y=o.y;y<o.y+o.h;y++)for(let x=o.x;x<o.x+o.w;x++)if(!kp.has(ix(x,y)))p.tiles.push([x,y]);
+  const kp=new Set(pc.flatMap(c=>{const l=[];for(let y=c.y;y<c.y+c.h;y++)for(let x=c.x;x<c.x+c.w;x++)l.push(ix(x,y));return l}));for(const[x,y]of tls(o))if(!kp.has(ix(x,y)))p.tiles.push([x,y]);
   if(busy(o.id))p.uso=1;if(o.k==='pista'&&pc.length){const m=Math.max(...pc.map(c=>c.len)),cs=Object.values(C).filter(c=>c.run<=m).map(c=>c.n.toLowerCase());p.av=`Maior trecho restante: ${m} quadras. `+(cs.length?'Recebe '+cs.join(', ')+'.':'Curto demais para pousos.')}const nm=un||B[o.k].n.toLowerCase();n[nm]=(n[nm]||0)+1}
  const L=Object.entries(n).map(([k,v])=>v>1?`${v}x ${k}`:k);if(p.tx.length)L.push(p.tx.length>1?p.tx.length+' de taxiway':'taxiway');if(p.vi.length)L.push(p.vi.length>1?p.vi.length+' de rua':'rua');
  p.alvo=L.length>3?L.slice(0,3).join(', ')+` e mais ${L.length-3}`:L.join(', ');p.err=p.alvo?'Demolir':'Nada para demolir';p.leve=!p.parts.length;return p}
@@ -341,8 +376,8 @@ function demDo(p){if(!p.alvo)return 0;if(p.parts.some(q=>busy(q.o.id))){say('Há
  const d={rem:[],add:[],tx:p.tx,vi:p.vi};for(const{o,pc}of p.parts){d.rem.push(o);S.objs=S.objs.filter(q=>q!==o);pc.forEach((c,i)=>{if(i){c.id=S.nid++;if(c.shops)c.shops=[];if(c.ils)c.ils=false}S.objs.push(c);d.add.push(c.id)})}
  const tx=new Set(p.tx),vi=new Set(p.vi);if(tx.size)S.taxi=S.taxi.filter(i=>!tx.has(i));if(vi.size)S.via=S.via.filter(i=>!vi.has(i));
  add('obra',p.ref);undoS.push({lb:'Demolição: '+p.alvo,cost:-p.ref,ids:[],tiles:[],dem:d});if(undoS.length>30)undoS.shift();rebuild();say(`Demolido: ${p.alvo}. ${money(p.ref)} devolvidos.`,'',1);snd('obra');return 1}
-function buyLand(p){const px=p%8,py=(p/8)|0;if(S.land.includes(p))return;const c=lprice(p);if(S.cash<c)return say('Caixa insuficiente para este lote.','b');add('obra',-c);S.land.push(p);rebuild();say(`Lote comprado por ${money(c)}.`,'g');snd('ok')}
-const adjLand=p=>{const x=p%8,y=(p/8)|0;return N4.some(([a,b])=>x+a>=0&&x+a<8&&y+b>=0&&y+b<6&&S.land.includes((y+b)*8+x+a))};
+function buyLand(p){if(S.land.includes(p))return;const c=lprice(p);if(S.cash<c)return say('Caixa insuficiente para este lote.','b');add('obra',-c);S.land.push(p);rebuild();say(`Lote comprado por ${money(c)}.`,'g');snd('ok')}
+const adjLand=p=>{const x=p%PW,y=(p/PW)|0;return N4.some(([a,b])=>x+a>=0&&x+a<PW&&y+b>=0&&y+b<PH&&S.land.includes((y+b)*PW+x+a))};
 
 const capDia=()=>{const pi=S.objs.filter(o=>o.k==='pista'&&!o.err).length*23,po=S.objs.reduce((a,o)=>a+(isG(o.k)&&!o.err?{gP:8,gM:6,gG:4}[o.k]:0),0);return{pi,po,m:Math.min(pi,po)}};
 
@@ -350,11 +385,11 @@ const capDia=()=>{const pi=S.objs.filter(o=>o.k==='pista'&&!o.err).length*23,po=
 const gname=o=>B[o.k].cls+(S.objs.filter(q=>q.k===o.k).indexOf(o)+1);
 let fcC={};
 function forecast(mode,of,base){ // 'hoje' ou 'ama'
- const day0=day()+(mode==='ama'?1:0),key=[mode,of?of.id+':'+(of.dt||of.times)+of.n:'',base?1:0,day0,ver,JSON.stringify([S.staff,S.veh,S.rx,S.ct,S.lim,S.hpol,S.hfee]),S.trn.length,JSON.stringify(mode==='ama'?S.wx2:S.wx),net.comb,S.con.map(c=>c.id+':'+((mode==='ama'&&!base&&c.dt)||c.times)+(c.left>1)).join('|'),mode==='hoje'?JSON.stringify(S.hd||{})+Math.floor(S.T/15)+'/'+S.fl.length+'/'+S.fl.filter(f=>f.prio).length+(S.closed?S.closed.t:''):''].join('~'),slot=mode+(of?'o':'')+(base?'b':'');
+ const day0=day()+(mode==='ama'?1:0),key=[mode,of?of.id+':'+(of.dt||of.times)+of.n:'',base?1:0,day0,ver,JSON.stringify([S.staff,S.veh,S.rx,S.ct,S.lim,S.hpol,S.hfee,mode==='hoje'?Math.round((S.caos||0)/10):0]),S.trn.length,JSON.stringify(mode==='ama'?S.wx2:S.wx),net.comb,S.con.map(c=>c.id+':'+((mode==='ama'&&!base&&c.dt)||c.times)+(c.left>1)).join('|'),mode==='hoje'?JSON.stringify(S.hd||{})+Math.floor(S.T/15)+'/'+S.fl.length+'/'+S.fl.filter(f=>f.prio).length+(S.closed?S.closed.t:''):''].join('~'),slot=mode+(of?'o':'')+(base?'b':'');
  if(fcC[slot]&&fcC[slot].key===key)return fcC[slot].r;
  const real=S,rn=net,rr=R;let sd=S.seed+day0*77;R=()=>{sd=(sd*16807+11)%2147483647;return sd/2147483647};quiet=true;let r;
  try{S=JSON.parse(JSON.stringify({...real,hist:[],last:null,of:[],ev:null,evq:0}));net={...rn,secq:rn.secq||0};
-  if(mode==='ama'){S.fl=[];S.lg={};S.T=day0*1440+300;S.wx=real.wx2.map(w=>({...w}));S.lw=null;S.trn=[];S.hl=[];S.closed=null;S.stat=nst();S.sat=real.sat;for(const o of S.objs)if(o.k==='pista'){o.lock=0;o.cd=0}
+  if(mode==='ama'){S.fl=[];S.lg={};S.T=day0*1440+300;S.wx=real.wx2.map(w=>({...w}));S.lw=null;S.trn=[];S.hl=[];S.closed=null;S.caos=0;S.cx=0;S.txw=0;S.stat=nst();S.sat=real.sat;for(const o of S.objs)if(o.k==='pista'){o.lock=0;o.cd=0}
    S.con=S.con.filter(c=>c.left>1);const l=[...S.con];if(of){const c={...mkCon(airl(of.a),of.city,of.cls,of.kind,of.n,of.mult,9,50,false),id:-1,gp:of.gp||0,times:of.dt||of.times};l.push(c);S.con.push(c)}
    for(const c of l)((!base&&c.dt)||c.times).forEach((t,i)=>mkFl(c,day0*1440+t,i));S.fl.sort((a,b)=>a.sc-b.sc)}
   if(mode==='hoje'&&S.hd&&!base){for(const f of S.fl)if(S.hd[f.id]!=null){f.sc=S.hd[f.id];S.lg[f.id].sc=f.sc}S.fl.sort((a,b)=>a.sc-b.sc)}
@@ -393,5 +428,8 @@ function market(b){S.stat.bus=(S.stat.bus||0)+1;const as=b.air?[airl(b.air)]:bAi
 function ilsP(o){const lv=(+o.ils||0)+1,q=ILS[lv];if(!q)return{err:'Já tem CAT III',cost:0};return{lv,q,cost:q.c,err:S.cat<q.cat?`${q.n} libera em: ${CAT[q.cat].n}`:S.cash<q.c?'Caixa insuficiente':''}}
 function ilsBuy(o){const p=ilsP(o);if(p.err)return say(p.err+'.','b');o.ils=p.lv;add('obra',-p.cost);ver++;snd('obra');say(`${p.q.n} instalado na pista.`,'g')}
 const mvCost=o=>Math.round(worth(o)*.2);
-function mvPlan(o,x,y){const p={t:o.k,mv:o,tiles:[],rect:[x,y,o.w,o.h],cost:mvCost(o),err:''};for(let j=y;j<y+o.h;j++)for(let i=x;i<x+o.w;i++){p.tiles.push([i,j]);const e=can(i,j)||(K[ix(i,j)]&&O[ix(i,j)]!==o.id?'Lugar ocupado':'');if(e)p.err=e}if(x===o.x&&y===o.y)p.err='Escolha outro lugar';else if(!p.err&&busy(o.id))p.err='Há um avião usando';else if(!p.err&&p.cost>S.cash)p.err='Caixa insuficiente';return p}
-function mvDo(p){undoS.push({lb:'Mudança: '+B[p.mv.k].n,cost:p.cost,ids:[],tiles:[],mv:p.mv.id,from:[p.mv.x,p.mv.y]});add('obra',-p.cost);p.mv.x=p.rect[0];p.mv.y=p.rect[1];p.mv.bt=Date.now();rebuild();snd('obra')}
+// giro de uma obra pronta: quadradas só trocam a frente; as outras trocam largura e comprimento
+function gira(o,n){const c={...o};n=((n%4)+4)%4;if(!n)return c;if(B[o.k].s){c.r=((o.r||0)+n)%4;return c}if(n%2){c.w=o.h;c.h=o.w;if(o.k==='pista')c.d=1-o.d}if(shp(o))c.sr=((o.sr||0)+n)%4;return c}
+const GK=['x','y','w','h','r','sr','d'],gk=o=>{const c={};for(const k of GK)c[k]=o[k];return c};
+function mvPlan(o,x,y,n=0){const c={...gira(o,n),x,y},p={t:o.k,mv:o,novo:c,tiles:tls(c),rect:[x,y,c.w,c.h],sh:o.sh,sr:c.sr,r:c.r,cost:mvCost(o),err:''};for(const[i,j]of p.tiles){const e=can(i,j)||(K[ix(i,j)]&&O[ix(i,j)]!==o.id?'Lugar ocupado':'');if(e)p.err=e}if(x===o.x&&y===o.y&&!(n%4))p.err='Escolha outro lugar';else if(!p.err&&busy(o.id))p.err='Há um avião usando';else if(!p.err&&p.cost>S.cash)p.err='Caixa insuficiente';return p}
+function mvDo(p){undoS.push({lb:'Mudança: '+B[p.mv.k].n,cost:p.cost,ids:[],tiles:[],mv:p.mv.id,from:gk(p.mv)});add('obra',-p.cost);Object.assign(p.mv,gk(p.novo));p.mv.bt=Date.now();rebuild();snd('obra')}

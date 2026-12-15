@@ -1,5 +1,5 @@
 "use strict";
-const $=s=>document.getElementById(s),W=96,H=72,PL=12,RM=Math.random;
+const $=s=>document.getElementById(s),W=168,H=120,PL=12,PW=W/PL,PH=H/PL,RM=Math.random;
 let R=RM,quiet=false;
 const rnd=(a,b)=>a+R()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)),pick=a=>a[Math.floor(R()*a.length)],cl=(v,a,b)=>v<a?a:v>b?b:v;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -20,22 +20,24 @@ tec:{n:'Técnicos de manutenção',pay:1500,hire:2500,tr:0,d:'Recuperam o piso d
 const B={pista:{n:'Pista',c:42000,u:'por quadra',cat:1,d:'Arraste em linha reta. Regional pede 10 quadras, jato médio 16, jato grande 24. Arraste a partir da ponta de uma pista para estender.'},
 taxi:{n:'Taxiway',c:6000,u:'por quadra',cat:1,d:'Arraste para ligar os portões às pistas. Saídas perto das cabeceiras liberam a pista mais rápido.'},
 via:{n:'Rua',c:3000,u:'por quadra',cat:1,d:'Arraste a partir da rodovia. Terminais, estacionamento e hotel precisam encostar em uma rua.'},
-term:{n:'Terminal',c:14000,u:'por quadra',cat:1,d:'Arraste um retângulo. Encoste em um terminal existente para ampliá-lo.'},
+term:{n:'Terminal',c:14000,u:'por quadra',cat:1,d:'Escolha o formato e arraste a área. Encoste em um terminal existente para ampliá-lo.'},
 gP:{n:'Portão P',c:70000,s:2,cls:'P',cat:1,d:'2 x 2 quadras. Recebe só aeronave regional (porte P). Encoste no terminal e em uma taxiway.'},
 gM:{n:'Portão M',c:190000,s:3,cls:'M',cat:2,d:'3 x 3 quadras. Recebe portes P e M. Encoste no terminal e em uma taxiway.'},
 gG:{n:'Portão G',c:480000,s:4,cls:'G',cat:3,d:'4 x 4 quadras. Recebe todos os portes: P, M e G. Encoste no terminal e em uma taxiway.'},
 torre:{n:'Torre',c:350000,s:2,cat:1,d:'Comporta 6 controladores.'},
 fogo:{n:'Bombeiros',c:240000,s:3,cat:1,d:'Base para 16 bombeiros.'},
 out:{n:'Outdoor',c:60000,s:1,cat:1,d:'Espaço de publicidade na estrada. Encoste em uma rua ou na rodovia e venda o anúncio em Setores, Publicidade.'},
-comb:{n:'Combustível',c:160000,s:2,cat:1,d:'Tanque de 120 mil litros. Você ganha na revenda às companhias.'},
+comb:{n:'Combustível',c:160000,s:2,cat:1,d:'Tanque de 120 mil litros, que pode ser ampliado até 600 mil no mesmo lugar: toque nele. Você ganha na revenda às companhias.'},
 est:{n:'Estacion.',c:5000,u:'por quadra',cat:1,d:'Arraste um retângulo ao lado de uma rua. Cada quadra tem 6 vagas.'},
+gar:{n:'Garagem',c:320000,s:3,cat:2,d:'Edifício-garagem: 180 vagas em 3 x 3 quadras. Depois, toque nele para subir andares, até 420 vagas. Encoste em uma rua ou em um estacionamento com acesso.'},
+txp:{n:'Ponto de táxi',c:90000,s:2,cat:1,d:'Base dos táxis do aeroporto. Compre a frota e defina a tarifa em Setores, Táxi. Encoste em uma rua.'},
 carga:{n:'Carga',c:380000,s:4,cat:2,d:'Terminal de carga: libera voos cargueiros nos portões encostados nele. Precisa de rua.'},
 hotel:{n:'Hotel',c:420000,s:3,cat:2,d:'Diárias de passageiros em conexão. Precisa de rua.'},
 sub:{n:'Subestação',c:180000,s:2,cat:2,d:'Com gerador: o aeroporto segue aberto em falta de energia.'},
 hang:{n:'Hangar',c:600000,s:4,cat:3,d:'Manutenção de aeronaves: receita diária e menos panes. Encoste em uma taxiway.'},
 exec:{n:'Executivo',c:450000,s:3,cat:3,d:'Terminal executivo: libera jatos particulares e táxi aéreo nos portões P encostados nele. Pousos pagam mais que o dobro e os horários são flexíveis. Precisa de rua.'},
 ils:{n:'Instrumentos',cat:2,d:'Pouso por instrumentos (ILS). Clique em uma pista. CAT I opera na neblina com intervalo maior; CAT III, da categoria internacional, opera na neblina e na chuva em ritmo normal.'},
-mover:{n:'Mover',cat:1,d:'Clique na construção e depois no novo lugar. Custa 20% do valor dela. Taxiway e rua não se movem: demolir devolve 40%.'},
+mover:{n:'Mover',cat:1,d:'Clique na construção e depois no novo lugar. Dá para girar antes de soltar. Custa 20% do valor dela. Taxiway e rua não se movem: demolir devolve 40%.'},
 heli:{n:'Heliponto',c:130000,s:2,cat:2,d:'Helicópteros chegam sem horário marcado e não usam pista nem portão, mas ocupam os mesmos controladores. Encoste em um terminal ou em uma rua.'},
 mro:{n:'Manutenção',c:1200000,s:5,cat:3,d:'Terminal de manutenção: aeronaves ficam 4 horas nos portões encostados nele e pagam quatro vezes a tarifa. Usa técnicos no lugar da equipe de solo. Precisa de rua.'},
 terra:{n:'Terreno',cat:1,d:'Clique em um lote vizinho ao seu para ver o preço e comprar.'},
@@ -48,9 +50,12 @@ const WX={sol:'Sol',nuvem:'Nublado',chuva:'Chuva',neblina:'Neblina',tempestade:'
 const CAU={pista:'Pista ocupada',portao:'Falta de portão livre',ctrl:'Poucos controladores',clima:'Clima',solo:'Falta de equipe de solo',comb:'Falta de combustível',seg:'Fila do raio X',fogo:'Faltam bombeiros',rota:'Portão sem ligação com pista adequada',fecha:'Aeroporto fechado',carga:'Carga congestionada',bag:'Faltam veículos de bagagem',reb:'Falta rebocador',tec:'Faltam técnicos',mro:'Manutenção lotada'};
 const TK={pax:'term',carga:'carga',exec:'exec',mro:'mro'},KM={pax:1,carga:1.35,exec:2.1,mro:4},KL={pax:'',carga:' (carga)',exec:' (executivo)',mro:' (manutenção)'},KN={pax:'passageiros',carga:'carga',exec:'executivo',mro:'manutenção de aeronave'},KT={pax:'',carga:' no terminal de carga',exec:' no terminal executivo',mro:' no terminal de manutenção'},GT={P:'portão P, M ou G',M:'portão M ou G',G:'portão G'},GR={P:'porte P',M:'portes P e M',G:'portes P, M e G'};
 const ILS=[null,{n:'CAT I',c:250000,cat:2},{n:'CAT III',c:700000,cat:4}];
-const FIN={pouso:'Tarifas de pouso',emb:'Taxas de embarque',com:'Lojas e restaurantes',park:'Estacionamento',hotel:'Hotel',fuel:'Combustível vendido',hang:'Hangar',heli:'Helipontos',pub:'Publicidade',outros:'Prêmios e outros',sal:'Salários',man:'Conservação',cfuel:'Combustível comprado',multa:'Multas e indenizações',juros:'Parcelas do banco',contr:'Contratações',obra:'Obras e terrenos',emp:'Empréstimos recebidos'};
+const FIN={pouso:'Tarifas de pouso',emb:'Taxas de embarque',com:'Lojas e restaurantes',park:'Estacionamento',hotel:'Hotel',taxi:'Táxis',fuel:'Combustível vendido',hang:'Hangar',heli:'Helipontos',pub:'Publicidade',outros:'Prêmios e outros',sal:'Salários',man:'Conservação',cfuel:'Combustível comprado',multa:'Multas e indenizações',juros:'Parcelas do banco',contr:'Contratações',obra:'Obras e terrenos',emp:'Empréstimos recebidos'};
 
 // rampa, raio X e custo diário de conservação
 const MK=1.6,TR=f=>f.kind==='mro'?240:C[f.cls].turn,BAG={P:1,M:2,G:3},TEC={P:1,M:2,G:4};
-const VEH={bag:{n:'Veículos de bagagem',c:18000,up:300,d:'Levam malas e carga até o avião. Porte P usa 1, M usa 2, G usa 3.'},reb:{n:'Rebocadores',c:45000,up:700,d:'Empurram os portes M e G para fora do portão. Cada manobra ocupa um por 12 minutos. Porte P sai sozinho.'}};
+const VEH={bag:{n:'Veículos de bagagem',c:18000,up:300,d:'Levam malas e carga até o avião. Porte P usa 1, M usa 2, G usa 3.'},reb:{n:'Rebocadores',c:45000,up:700,d:'Empurram os portes M e G para fora do portão. Cada manobra ocupa um por 12 minutos. Porte P sai sozinho.'},tax:{n:'Táxis',c:15000,up:250,d:'Cada um faz até 28 corridas por dia.'}};
+// ampliações no mesmo lugar
+const UP={comb:{v:[0,120,240,400,600],c:[0,0,130000,190000,260000],u:'mil litros',n:'Ampliar tanque'},gar:{v:[0,180,240,300,360,420],c:[0,0,90000,100000,110000,120000],u:'vagas',n:'Subir um andar'}};
+const FORM={R:'Retângulo',L:'Em L',T:'Em T',U:'Em U',H:'Em H',X:'Em cruz',O:'Redondo'};
 const RXE={rx:{n:'Raio X convencional',c:45000,up:900,v:.8,cat:1,d:'Até 96 passageiros por hora com 2 seguranças.'},ct:{n:'Tomógrafo',c:160000,up:2200,v:1.4,cat:3,d:'Até 168 passageiros por hora com 2 seguranças.'}};
